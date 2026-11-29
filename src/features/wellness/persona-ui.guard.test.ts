@@ -115,24 +115,25 @@ describe("페이지 분할 — 홈은 오늘의 기록까지 · 케어 · 디렉
     expect(care).toMatch(/v\.choices\.map/);
     // 2026-09-21 사용자 3차 지시: 「신체 건강 케어 + 운동 N가지 제안」이 한 박스, 「마음 건강 케어」가 한 박스.
     // → 순서 = 신체 제목 → 제안(선택지) → 마음 제목. 신체 박스 안에서 library 로 가는 클릭은 머리줄에만.
+    // 2026-11-29 사용자 지시: 마음 건강 케어 카드가 위 → 순서 = 마음 제목 → 신체 제목 → 제안(선택지).
     const a = care.indexOf("신체 건강 케어"), b = care.indexOf("v.choices.map"), c = care.indexOf("마음 건강 케어");
+    expect(c).toBeLessThan(a);
     expect(a).toBeLessThan(b);
-    expect(b).toBeLessThan(c);
     expect(care).toMatch(/data-box="physical"/);
     expect(care).toMatch(/data-box="mind"/);
     // 신체 박스 하나 안에 제안이 있다 = physical 여는 자리와 mind 여는 자리 사이에 choices 가 있다
     const p = care.indexOf('data-box="physical"'), m = care.indexOf('data-box="mind"');
+    expect(m).toBeLessThan(p); // 마음 박스가 먼저(2026-11-29)
     expect(p).toBeLessThan(b);
-    expect(b).toBeLessThan(m);
     // 2026-09-21 사용자 5차 지시: 신체 박스 부제 「신체건강을 위한 간단한 운동 · N가지」 → 누르는 칩 「더 다양한 운동 N가지를 해보세요」(→ 운동 목록).
-    const physBox = care.slice(p, m);
+    const physBox = care.slice(p);
     expect(physBox).not.toMatch(/간단한 운동/);
     expect(physBox).toMatch(/더 다양한 운동 \{v\.libList\.length\}가지를 해보세요/);
     expect(physBox).toMatch(/onClick=\{\(\) => patch\(\{ sheet: "library" \}\)\}[^\n]*더 다양한 운동/);
     // 2026-09-21 사용자 4차 지시: 「데일리케어」 제목 삭제 · 날씨 한 줄(온도·산책하기 좋은 날) 삭제 · 마음 박스에 칩 둘.
     expect(care).not.toMatch(/데일리케어/);
     expect(care).not.toMatch(/wx\.label|wx\.note|wx\.dot/);
-    const mindBox = care.slice(m);
+    const mindBox = care.slice(m, p);
     expect(mindBox).toMatch(/오늘, 어떤 하루였나요\?/);
     expect(mindBox).toMatch(/오늘의 마음카드/);
     expect(mindBox).toMatch(/sheet: "picture"/); // 마음카드 칩은 바로 그림 고르기로

@@ -976,6 +976,38 @@ export default function WellnessApp() {
             ⚠ 카드를 더 키워도 봤는데(아이콘 60px) **부제가 두 줄로 접혀** 되돌렸다 — 폭이 좁아 「…운동 / · 15가지」처럼 꼬리만 남는다.
             화면이 짧으면 `overflow-y:auto` 로 그대로 스크롤된다. */}
         <div style={sx("flex:none; display:flex; flex-direction:column; gap:16px; padding:14px 0 22px")}>
+          {/* 2026-11-29 사용자 지시: 「마음 건강 케어」 카드를 위로 — 순서 = 마음 → 신체. 🚫 신체를 다시 위로 올리지 말 것(가드). */}
+          <div data-box="mind" style={sx("display:flex; flex-direction:column; gap:16px; padding:22px 18px 18px; border-radius:22px; background:linear-gradient(120deg,#e8f3ff 0%,#ede7fb 100%); border:1px solid #d2cbf0; box-shadow:0 10px 24px rgba(110,95,190,0.26), 0 2px 6px rgba(110,95,190,0.16)")}>
+          <div onClick={() => patch({ sheet: "mind" })} style={sx("cursor:pointer; display:flex; align-items:center; gap:14px")}>
+            <div style={sx(`width:50px; height:50px; flex:none; border-radius:50%; overflow:hidden; background:url(${IMG}/icon-mind.png) center/cover`)} />
+            <div style={sx("flex:1; min-width:0; display:flex; flex-direction:column; gap:4px")}>
+              <div style={sx("font-size:16px; font-weight:700; color:#4a3f80")}>마음 건강 케어</div>
+              <div style={sx("font-size:12.5px; color:#5f5397; line-height:1.55; text-wrap:pretty; word-break:keep-all")}>마음건강을 위한 짧은 대화와 마음카드</div>
+            </div>
+            <div style={sx("flex:none; font-size:17px; color:#8a7cd0")}>↗</div>
+          </div>
+          {/* 2026-09-21 사용자 지시: 둘 — 「오늘, 어떤 하루였나요?」= 대화(상대 고르기 = 마음 건강 시트) · 「오늘의 마음카드」= 그림 고르기로 바로.
+              2026-09-22 사용자 "구분이 겹쳐 보인다"(실측 겹침은 없었다 — 8px 간격에 같은 색·굵기라 한 덩어리로 읽혔다)
+              → 나란한 칩을 버리고 **세로 두 줄**(디렉팅 탭 줄과 같은 모양: 아이콘 · 이름+한 줄 설명 · ›).
+              🚫 다시 가로 두 칸으로 되돌리지 말 것(가드). */}
+          <div style={sx("display:flex; flex-direction:column; gap:10px")}>
+            {[
+              { id: "talk", emoji: "💬", label: "오늘, 어떤 하루였나요?", hint: "말이나 글로 편하게 · 답은 글로 와요", go: () => patch({ sheet: "mind" }) },
+              { id: "card", emoji: "🎨", label: "오늘의 마음카드", hint: "그림 속 장면으로 마음을 돌아보고 나에게 맞는 쉼 찾기", go: () => patch({ sheet: "picture" }) },
+              // 2026-11-08 사용자 지시: 불당·교회·성당·명상룸 영상 공간 — 「마음 쉼터」(SpaceSheet.tsx · 규칙 space.ts).
+              { id: "space", emoji: "🕯️", label: "마음 쉼터", hint: "불당 · 교회 · 성당 · 명상룸에서 잠시 머물기", go: () => patch({ sheet: "space" }) },
+            ].map((x) => (
+              <div key={x.id} data-mind-row={x.id} onClick={x.go} style={sx("cursor:pointer; display:flex; align-items:center; gap:12px; padding:14px 14px; border-radius:18px; border:1.5px solid #c4b8ec; background:#fff; box-shadow:0 4px 12px rgba(110,95,190,0.10)")}>
+                <div style={sx("width:38px; height:38px; flex:none; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:19px; background:#f2edfa")}>{x.emoji}</div>
+                <div style={sx("flex:1; min-width:0; display:flex; flex-direction:column; gap:2px")}>
+                  <div style={sx("font-size:15px; font-weight:800; letter-spacing:-0.01em; color:#4a3f80; word-break:keep-all; text-wrap:pretty")}>{x.label}</div>
+                  <div style={sx("font-size:12px; font-weight:500; line-height:1.4; text-wrap:pretty; color:#6b8c9a")}>{x.hint}</div>
+                </div>
+                <div style={sx("flex:none; font-size:15px; color:#8a7cd0")}>›</div>
+              </div>
+            ))}
+          </div>
+          </div>
           {/* 2026-09-21 사용자 지시: 「신체 건강 케어」 + 날씨 + 「신체 건강을 위한 운동 N가지 제안」= 한 박스 / 「마음 건강 케어」= 한 박스.
               신체 박스 = 옛 신체 카드 껍데기(복숭아 그라데이션)를 그대로 쓰고, 머리줄(→ 운동 목록)만 클릭 · 아래 제안은 흰 반투명 판 위에.
               🚫 제안 판을 박스 밖으로 다시 빼지 말 것(가드). */}
@@ -1029,37 +1061,6 @@ export default function WellnessApp() {
               <div style={sx("flex:1; min-width:0; font-size:12.5px; font-weight:500; color:#4a3f80; line-height:1.6; text-wrap:pretty")}>{parqNotice(v.tier)}</div>
             </div>
           )}
-          </div>
-          </div>
-          <div data-box="mind" style={sx("display:flex; flex-direction:column; gap:16px; padding:22px 18px 18px; border-radius:22px; background:linear-gradient(120deg,#e8f3ff 0%,#ede7fb 100%); border:1px solid #d2cbf0; box-shadow:0 10px 24px rgba(110,95,190,0.26), 0 2px 6px rgba(110,95,190,0.16)")}>
-          <div onClick={() => patch({ sheet: "mind" })} style={sx("cursor:pointer; display:flex; align-items:center; gap:14px")}>
-            <div style={sx(`width:50px; height:50px; flex:none; border-radius:50%; overflow:hidden; background:url(${IMG}/icon-mind.png) center/cover`)} />
-            <div style={sx("flex:1; min-width:0; display:flex; flex-direction:column; gap:4px")}>
-              <div style={sx("font-size:16px; font-weight:700; color:#4a3f80")}>마음 건강 케어</div>
-              <div style={sx("font-size:12.5px; color:#5f5397; line-height:1.55; text-wrap:pretty; word-break:keep-all")}>마음건강을 위한 짧은 대화와 마음카드</div>
-            </div>
-            <div style={sx("flex:none; font-size:17px; color:#8a7cd0")}>↗</div>
-          </div>
-          {/* 2026-09-21 사용자 지시: 둘 — 「오늘, 어떤 하루였나요?」= 대화(상대 고르기 = 마음 건강 시트) · 「오늘의 마음카드」= 그림 고르기로 바로.
-              2026-09-22 사용자 "구분이 겹쳐 보인다"(실측 겹침은 없었다 — 8px 간격에 같은 색·굵기라 한 덩어리로 읽혔다)
-              → 나란한 칩을 버리고 **세로 두 줄**(디렉팅 탭 줄과 같은 모양: 아이콘 · 이름+한 줄 설명 · ›).
-              🚫 다시 가로 두 칸으로 되돌리지 말 것(가드). */}
-          <div style={sx("display:flex; flex-direction:column; gap:10px")}>
-            {[
-              { id: "talk", emoji: "💬", label: "오늘, 어떤 하루였나요?", hint: "말이나 글로 편하게 · 답은 글로 와요", go: () => patch({ sheet: "mind" }) },
-              { id: "card", emoji: "🎨", label: "오늘의 마음카드", hint: "그림 속 장면으로 마음을 돌아보고 나에게 맞는 쉼 찾기", go: () => patch({ sheet: "picture" }) },
-              // 2026-11-08 사용자 지시: 불당·교회·성당·명상룸 영상 공간 — 「마음 쉼터」(SpaceSheet.tsx · 규칙 space.ts).
-              { id: "space", emoji: "🕯️", label: "마음 쉼터", hint: "불당 · 교회 · 성당 · 명상룸에서 잠시 머물기", go: () => patch({ sheet: "space" }) },
-            ].map((x) => (
-              <div key={x.id} data-mind-row={x.id} onClick={x.go} style={sx("cursor:pointer; display:flex; align-items:center; gap:12px; padding:14px 14px; border-radius:18px; border:1.5px solid #c4b8ec; background:#fff; box-shadow:0 4px 12px rgba(110,95,190,0.10)")}>
-                <div style={sx("width:38px; height:38px; flex:none; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:19px; background:#f2edfa")}>{x.emoji}</div>
-                <div style={sx("flex:1; min-width:0; display:flex; flex-direction:column; gap:2px")}>
-                  <div style={sx("font-size:15px; font-weight:800; letter-spacing:-0.01em; color:#4a3f80; word-break:keep-all; text-wrap:pretty")}>{x.label}</div>
-                  <div style={sx("font-size:12px; font-weight:500; line-height:1.4; text-wrap:pretty; color:#6b8c9a")}>{x.hint}</div>
-                </div>
-                <div style={sx("flex:none; font-size:15px; color:#8a7cd0")}>›</div>
-              </div>
-            ))}
           </div>
           </div>
         </div>
