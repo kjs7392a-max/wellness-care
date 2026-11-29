@@ -68,17 +68,11 @@ import { join } from "node:path";
 const appSrc = readFileSync(join(process.cwd(), "src/features/wellness/WellnessApp.tsx"), "utf8")
   .replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
-describe("WellnessApp — 홈 30문장 배선", () => {
-  it("인사말 아래에 pickHomeMessage 로 고른 문장을 pre-line 으로 그린다", () => {
-    expect(appSrc).toMatch(/pickHomeMessage\(\{\s*hour:\s*s\.now\.getHours\(\),\s*dow:\s*s\.now\.getDay\(\)\s*\},\s*s\.msgSeed\)/);
-    expect(appSrc).toMatch(/\{homeMessage && \(/);
-    expect(appSrc).toMatch(/white-space:pre-line[^"]*"\)\}>\{homeMessage\}/);
-  });
-  it("시드는 마운트 이펙트에서만 만들고(hydration) 렌더 안에서 Math.random 을 부르지 않는다", () => {
-    expect(appSrc).toMatch(/msgSeed:\s*null,/);
-    expect(appSrc).toMatch(/patch\(\{\s*now:\s*new Date\(\),\s*msgSeed:\s*Math\.random\(\)\s*\}\)/);
+// 2026-11-29 사용자 지시: 홈의 웰컴 문장 카드 자리를 라이프가이드 「마음과 닮은 문장」으로 바꿨다 → 화면 배선은 끊었다(이 모듈·문장은 남겨 둔다).
+describe("WellnessApp — 홈 30문장 배선(2026-11-29 해제)", () => {
+  it("홈은 더 이상 pickHomeMessage 를 그리지 않고, 렌더 안에서 Math.random 도 부르지 않는다", () => {
+    expect(appSrc).not.toMatch(/pickHomeMessage\(|\{homeMessage\}/);
     const renderHome = appSrc.slice(appSrc.indexOf("function renderHome()"), appSrc.indexOf("function renderHome()") + 4000);
     expect(renderHome).not.toMatch(/Math\.random/);
-    expect(renderHome).toMatch(/s\.msgSeed !== null \?/); // 시드 없으면(서버 렌더) 안 그린다
   });
 });

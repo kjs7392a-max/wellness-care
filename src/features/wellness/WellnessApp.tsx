@@ -24,7 +24,6 @@ import {
 } from "./data";
 import { DELAY_QUESTIONS, FOLLOW_UPS, SAFETY_QUESTIONS, delayActive, delayNotice, followUpGroupsFor, safetyComplete, safetyTier, type DelayAnswers } from "./safety-screen";
 import { greetingForHour } from "./greeting";
-import { pickHomeMessage } from "./homeMessage";
 import { AGE_BANDS, GENDER_LABEL, PROFILE_STORE_KEY, parseProfile, serializeProfile, type AgeBand, type DirectingProfile, type Gender } from "./directing/profile";
 import { MAKEUP_QUESTIONS, pickMakeup, weatherAnalysis, type MakeupAnswers } from "./directing/makeup";
 import { OUTFIT_QUESTIONS, pickOutfit, type OutfitAnswers } from "./directing/outfit";
@@ -66,7 +65,7 @@ type DirTab = "persona" | "todo" | "music" | "books" | "makeup" | "outfit" | "se
 
 interface State {
   now: Date;
-  /** 홈 30문장 랜덤 시드 — 마운트 때 한 번(homeMessage.ts). null = 아직 마운트 전(서버 렌더)이라 안 그린다. */
+  /** 홈 30문장 랜덤 시드 — 마운트 때 한 번(homeMessage.ts). ⚠ 2026-11-29 홈에서 웰컴 문장 카드를 뺀 뒤로는 화면이 안 쓴다(되살릴 때 쓴다). */
   msgSeed: number | null;
   parq: Record<number, boolean>;
   /** 2단(후속) 답. 키 = "묶음.하위". 안 뜬 묶음의 옛 답이 남아도 판정은 뜬 묶음만 본다(safety-screen.ts). */
@@ -905,22 +904,9 @@ export default function WellnessApp() {
 
   function renderHome() {
     const greeting = EMPTY_STATE ? "천천히 시작해요" : greetingForHour(s.now.getHours());
-    // 인사말 아래 30문장 중 하나 — 요일·시간대 묶음에서 마운트 시드로 고른다(2026-09-21 사용자 지시 · homeMessage.ts).
-    const homeMessage = !EMPTY_STATE && s.msgSeed !== null ? pickHomeMessage({ hour: s.now.getHours(), dow: s.now.getDay() }, s.msgSeed) : null;
-    // 2026-09-21 사용자 지시: 홈 = 인사말 · 오늘의 기록 · 주간 흐름 그래프까지. 날씨·「운동 N가지 제안」은 케어 탭(renderCare)으로 갔다.
-    // 걸음 반원 게이지 — 3단계·3색 구간(적음 0~40% · 평소 40~80% · 많음 80~100%) + 오늘 위치 노브.
-    // ⚠ 등급이 아니라 '개인 평소 범위' 대비 편차다(제안서 일상변화 관점). 라벨도 적음/평소/많음(descriptive)만 쓴다.
-    const stepFrac = 0.515; // 오늘 걸음의 게이지 위치(목업). 실데이터 연동 시 계산으로 대체.
-    const stepZones = [
-      { color: "#a9c4e8", label: "적음", dash: "72.6 260", off: "0" },      // 평소보다 적음
-      { color: "#8a7cd0", label: "평소", dash: "72.6 260", off: "-88.6" },  // 평소 범위
-      { color: "#f5a98c", label: "많음", dash: "36.3 260", off: "-177.2" }, // 평소보다 많음
-    ];
-    const stepZoneLabel = stepFrac < 0.4 ? "평소보다 적음" : stepFrac <= 0.8 ? "평소 범위 안" : "평소보다 많음";
-    const knobX = (80 - 68 * Math.cos(Math.PI * stepFrac)).toFixed(1);
-    const knobY = (80 - 68 * Math.sin(Math.PI * stepFrac)).toFixed(1);
-    const moveBars = [11, 19, 8, 24, 14, 21, 26].map((h, i) => ({ h, bg: i === 6 ? "#5bc4b8" : "#daf0ec" }));
-
+    // 2026-11-29 사용자 지시: 홈에서 「오늘의 기록」을 전부 빼고, 인사말 아래 웰컴 문장(30문장 카드) 자리에
+    // 라이프가이드의 「마음과 닮은 문장」을 넣는다. 문장 규칙은 renderSentencesTab(→ directing/sentences.ts) 그대로.
+    // 🚫 웰컴 문장 카드·오늘의 기록을 홈에 되살리지 말 것(가드).
     return (
       <div style={sx("flex:1; overflow-y:auto; display:grid; align-content:start; gap:16px; padding:10px 20px 96px")}>
         {/* 헤더 */}
@@ -940,73 +926,9 @@ export default function WellnessApp() {
           </div>
         </div>
 
-        {/* 인사말 아래 한 토막 — 머리줄 안(설정 단추 옆 좁은 칸)에 넣으면 5~6줄이 세로로 길게 접혀 머리줄 전체를 밀어내므로 한 줄 아래 전폭으로. 줄바꿈은 원문대로(pre-line). */}
-        {homeMessage && (
-          <div style={sx("margin-top:-4px; padding:12px 16px; border-radius:16px; background:#fff; border:1px solid #d9e6ea; font-size:15.5px; line-height:1.7; font-weight:600; color:#2d5c6e; white-space:pre-line; text-wrap:pretty; letter-spacing:-0.015em")}>{homeMessage}</div>
-        )}
+        {/* 마음과 닮은 문장 — 옛 웰컴 문장 카드 자리(2026-11-29). 라이프가이드 페이지와 같은 함수를 쓴다. */}
+        <div data-role="home-sentences">{renderSentencesTab()}</div>
 
-        {/* 오늘의 기록 */}
-        <div style={sx("display:grid; gap:11px")}>
-          <div style={sx("display:flex; align-items:center; gap:9px; padding:0 2px")}>
-            <div style={sx("flex:1; font-size:15px; font-weight:700; color:#2d5c6e")}>오늘의 기록</div>
-          </div>
-
-          {!EMPTY_STATE ? (
-            // 한 장 세 칸 — 홈은 '오늘'만 보여주고 누적은 기록 탭이 맡는다(2026-09-12 사용자 확정). 시각 요소는 작게 살린다.
-            <div style={sx("display:grid; grid-template-columns:1.25fr 1fr 1fr; gap:6px; padding:14px 12px 13px; border-radius:20px; background:#fff; border:1.5px solid #c7c0e8; box-shadow:0 10px 22px rgba(80,88,140,0.16), 0 2px 5px rgba(80,88,140,0.08)")}>
-              {/* 걸음 — 작은 반원 게이지(평소 범위 대비, 등급 아님) */}
-              <div style={sx("display:flex; flex-direction:column; align-items:center; gap:2px; padding:0 4px; border-right:1px solid #ece8f5")}>
-                <div style={sx("font-size:11.5px; font-weight:600; color:#8ba8b3")}>걸음</div>
-                <svg viewBox="0 0 160 96" style={{ width: 84, height: "auto", overflow: "visible" }}>
-                  <path d="M12 80 A68 68 0 0 1 148 80" fill="none" stroke="#eef2f4" strokeWidth="14" strokeLinecap="round" />
-                  {stepZones.map((z, k) => (
-                    <path key={k} d="M12 80 A68 68 0 0 1 148 80" fill="none" stroke={z.color} strokeWidth="14" strokeLinecap="round" strokeDasharray={z.dash} strokeDashoffset={z.off} />
-                  ))}
-                  <circle cx={knobX} cy={knobY} r="10" fill="#4a3f80" stroke="#fff" strokeWidth="4" />
-                </svg>
-                <div style={sx("font-size:19px; font-weight:700; color:#2d5c6e; letter-spacing:-0.03em; line-height:1; font-variant-numeric:tabular-nums; margin-top:-6px")}>4,120</div>
-                <div style={sx("font-size:10.5px; color:#8ba8b3; white-space:nowrap")}>{stepZoneLabel}</div>
-              </div>
-              {/* 스트레칭 — 설명 없이 읽히게 「몇 번 / 오늘 총 몇 분」만(사용자: 점·배지·부위 개수 전부 뜻이 안 읽힘)
-                  ⚠ 한 편 = 1분이므로 회수와 분이 같아야 한다(2026-09-13: 「3회 · 7분」으로 어긋나 있었다). */}
-              <div style={sx("display:flex; flex-direction:column; align-items:center; justify-content:space-between; gap:4px; padding:0 4px; border-right:1px solid #ece8f5")}>
-                <div style={sx("font-size:11.5px; font-weight:600; color:#8ba8b3")}>스트레칭</div>
-                <div style={sx("display:flex; flex-direction:column; gap:2px; align-items:center; padding-top:4px")}>
-                  <div style={sx("font-size:11px; color:#4d7c8c; white-space:nowrap")}>목풀기 2회</div>
-                  <div style={sx("font-size:11px; color:#4d7c8c; white-space:nowrap")}>어깨풀기 1회</div>
-                </div>
-                <div style={sx("font-size:17px; font-weight:700; color:#3a4a72; letter-spacing:-0.03em; line-height:1; white-space:nowrap")}>총 3회 · 3분</div>
-              </div>
-              {/* 움직인 시간 */}
-              <div style={sx("display:flex; flex-direction:column; align-items:center; justify-content:space-between; gap:4px; padding:0 4px")}>
-                <div style={sx("font-size:11.5px; font-weight:600; color:#8ba8b3")}>움직인 시간</div>
-                <div style={sx("display:flex; gap:3px; align-items:flex-end; height:22px; padding-top:4px")}>
-                  {moveBars.map((b, k) => (<div key={k} style={{ ...sx("width:7px; border-radius:3px"), height: Math.round(b.h * 0.8), background: b.bg }} />))}
-                </div>
-                <div style={sx("font-size:19px; font-weight:700; color:#3a4a72; letter-spacing:-0.03em; line-height:1; white-space:nowrap")}>42분</div>
-                <div style={sx("font-size:10.5px; color:#8ba8b3; white-space:nowrap")}>걷기 34 · 계단 8</div>
-              </div>
-            </div>
-          ) : (
-            <div style={sx("display:flex; flex-direction:column; gap:13px; padding:18px; border-radius:20px; background:#fff; border:1px solid #c9d6dc")}>
-              <div style={sx("font-size:14px; color:#6b8c9a; line-height:1.6; text-wrap:pretty")}>오늘은 아직 조용해요. 시작은 1분이면 충분합니다.</div>
-              <div onClick={() => patch({ sheet: "content", program: null, pick: null })} style={sx("cursor:pointer; text-align:center; padding:13px; border-radius:13px; background:#f2edfa; border:1px solid #cfc5ea; font-size:14px; font-weight:700; color:#7a6bc4")}>1분 기지개부터</div>
-            </div>
-          )}
-
-          {s.sessions.length > 0 && (
-            <div style={sx("display:flex; flex-direction:column; gap:9px; padding:16px 18px; border-radius:20px; background:#fff; border:1.5px solid #c7c0e8; box-shadow:0 10px 22px rgba(80,88,140,0.2), 0 2px 5px rgba(80,88,140,0.14)")}>
-              <div style={sx("font-size:12px; font-weight:600; color:#8ba8b3")}>오늘 함께한 몸풀기</div>
-              {s.sessions.map((ss, i) => (
-                <div key={i} style={sx("display:flex; align-items:center; gap:10px")}>
-                  <div style={sx("width:28px; height:28px; border-radius:9px; flex:none; background:linear-gradient(140deg,#dbeef3,#a9d6e5)")} />
-                  <div style={sx("flex:1; min-width:0; font-size:13.5px; font-weight:600; color:#2d5c6e")}>{ss.title}</div>
-                  <div style={sx("font-size:12px; color:#8ba8b3; flex:none; white-space:nowrap")}>{ss.time}</div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
         {/* 주간 흐름 박스(2026-09-21 사용자: 홈 「오늘의 기록」 아래 자리 그대로 · 날씨·운동 제안만 케어로 갔다)
             — 2026-09-17 사용자 지시: 옛 종합 컨디션 박스에서 큰 단계 글자·「최근 흐름」 한 줄·신체/마음 칩·「주간 기록 보기」를
             없애고, **이번 주 흐름 막대 + 범례**와 「월간 기록 보기」 버튼만 남긴다(처음엔 막대를 월간 화면으로 옮겼다가 사용자 정정 —

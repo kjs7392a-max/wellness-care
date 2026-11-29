@@ -73,16 +73,15 @@ describe("홈 — 「월간 기록 보기」는 이번 주 흐름 머리줄 오�
   });
 });
 
-describe("홈 웰컴 문장(30문장 카드) — 인사말과 균형(2026-09-21 사용자 지시 '조금 더 진하고 크게')", () => {
-  it("글자 15px 이상 · 굵기 600 이상 · 인사말과 같은 진한 색", () => {
-    const m = src.match(/<div style=\{sx\("([^"]*white-space:pre-line[^"]*)"\)\}>\{homeMessage\}/);
-    expect(m).not.toBeNull();
-    const css = m![1];
-    const size = Number(/font-size:([\d.]+)px/.exec(css)?.[1]);
-    const weight = Number(/font-weight:(\d+)/.exec(css)?.[1]);
-    expect(size).toBeGreaterThanOrEqual(15);
-    expect(weight).toBeGreaterThanOrEqual(600);
-    expect(css).toMatch(/color:#2d5c6e/);
+describe("홈 — 웰컴 문장 카드 대신 「마음과 닮은 문장」(2026-11-29 사용자 지시)", () => {
+  it("웰컴 문장(homeMessage)은 홈에 없고, 그 자리에 라이프가이드와 같은 renderSentencesTab", () => {
+    expect(src).not.toMatch(/\{homeMessage\}|pickHomeMessage\(/);
+    const a = src.indexOf("function renderHome(");
+    const home = src.slice(a, src.indexOf("\n  function ", a + 10));
+    const iSent = home.indexOf('data-role="home-sentences"');
+    expect(iSent).toBeGreaterThan(0);
+    expect(home.slice(iSent, iSent + 120)).toMatch(/renderSentencesTab\(\)/);
+    expect(iSent).toBeLessThan(home.indexOf("{renderWeekFlow()}"));
   });
 });
 
@@ -104,7 +103,7 @@ describe("페이지 분할 — 홈은 오늘의 기록까지 · 케어 · 디렉
   // 2026-09-21 사용자 2차 지시: "그래프는 오늘 하루도 고생 많으셨어요 페이지(홈)에, 제안과 운동 4가지는 케어 페이지에".
   it("홈 = 오늘의 기록 + 주간 흐름 그래프 — 날씨·운동 제안은 없다(케어로 갔다)", () => {
     const home = fn("renderHome");
-    expect(home).toMatch(/오늘의 기록/);
+    expect(home).not.toMatch(/오늘의 기록|오늘 함께한 몸풀기/); // 2026-11-29 사용자 지시로 홈에서 전부 뺐다
     expect(home).toMatch(/renderWeekFlow\(/);
     expect(home).not.toMatch(/buildDaySolution\(|v\.choices\.map/);
     expect(src).not.toMatch(/renderHomeMore/); // 대기 코드는 다 제자리를 찾았다
