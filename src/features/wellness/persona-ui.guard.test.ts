@@ -430,3 +430,11 @@ describe("홈 — 바로가기 박스는 문장 박스 아래 남은 높이의 �
     expect(src).not.toMatch(/home-shortcuts" style=\{sx\("margin-top/);
   });
 });
+
+describe("홈 인사말 한 줄(2026-11-29 사용자 지시)", () => {
+  it("인사말은 18px 이하 · 줄바꿈 없음", () => {
+    const m = src.match(/data-role="home-greeting" style=\{sx\("font-size:(\d+)px;[^"]*white-space:nowrap/);
+    expect(m).not.toBeNull();
+    expect(Number(m![1])).toBeLessThanOrEqual(18);
+  });
+});

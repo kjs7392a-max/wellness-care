@@ -910,14 +910,15 @@ export default function WellnessApp() {
     return (
       <div data-role="home-scroll" style={sx("flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:12px; padding:8px 20px 84px")}>
         {/* 헤더 */}
-        <div style={sx("display:flex; align-items:center; gap:12px; padding-top:6px")}>
-          <div style={sx(`width:46px; height:46px; border-radius:16px; flex:none; overflow:hidden; background:url(${IMG}/app-icon.png) center/cover; box-shadow:0 4px 12px rgba(23,185,138,0.24)`)} />
+        <div style={sx("display:flex; align-items:center; gap:8px; padding-top:6px")}>
+          <div style={sx(`width:42px; height:42px; border-radius:15px; flex:none; overflow:hidden; background:url(${IMG}/app-icon.png) center/cover; box-shadow:0 4px 12px rgba(23,185,138,0.24)`)} />
           <div style={sx("flex:1; min-width:0; display:flex; flex-direction:column; gap:3px")}>
             <div style={sx("font-size:12.5px; color:#8ba8b3; font-weight:500")}>{todayLabel} · {v.role.label}</div>
-            <div style={sx("font-size:20px; font-weight:700; color:#2d5c6e; letter-spacing:-0.025em; text-wrap:pretty")}>{greeting}</div>
+            {/* 2026-11-29 사용자 지시: 인사말을 한 줄로(두 줄로 접혀 홈이 폰 한 화면을 넘겼다). 360px 폭 실측 — 가장 긴 인사말 18px = 192px · 칸 195px. */}
+            <div data-role="home-greeting" style={sx("font-size:18px; font-weight:700; color:#2d5c6e; letter-spacing:-0.025em; white-space:nowrap")}>{greeting}</div>
           </div>
           {/* 2026-09-13 사용자 지시: 아래 탭에서 설정을 빼는 대신 **톱니 옆에 「설정」이라고 적는다** — 아이콘만으로는 못 찾는다. */}
-          <div onClick={() => patch({ sheet: "settings" })} style={sx("cursor:pointer; flex:none; height:42px; padding:0 13px 0 10px; border-radius:999px; background:#fff; border:1px solid #c9d6dc; display:flex; align-items:center; gap:6px; box-shadow:0 2px 8px rgba(45,92,110,0.06)")}>
+          <div onClick={() => patch({ sheet: "settings" })} style={sx("cursor:pointer; flex:none; height:42px; padding:0 10px 0 8px; border-radius:999px; background:#fff; border:1px solid #c9d6dc; display:flex; align-items:center; gap:6px; box-shadow:0 2px 8px rgba(45,92,110,0.06)")}>
             <svg viewBox="0 0 24 24" fill="none" stroke="#7a6bc4" strokeWidth="1.9" strokeLinecap="round" style={{ width: 19, height: 19, flex: "none" }}>
               <path d="M12 4.2l1.5 1.9 2.4-.5.5 2.4 1.9 1.5-1.1 2.2 1.1 2.2-1.9 1.5-.5 2.4-2.4-.5L12 19.8l-1.5-1.9-2.4.5-.5-2.4-1.9-1.5L6.8 12 5.7 9.8l1.9-1.5.5-2.4 2.4.5z" strokeLinejoin="round" />
               <circle cx="12" cy="12" r="2.6" />
