@@ -406,3 +406,17 @@ describe("홈 「이번 주 흐름」 — 휴식 필요·보통·좋음 3분류�
     expect(f).not.toMatch(/h \* 20/);
   });
 });
+
+describe("마음과 닮은 문장 — 안내 문구 없음 · 한 카드 안 구분선(2026-11-29 사용자 지시)", () => {
+  const a = src.indexOf("function renderSentencesTab(");
+  const f = src.slice(a, src.indexOf("\n  function ", a + 10));
+  it("「오늘의 마음카드를 하면…」 안내가 없다", () => {
+    expect(f).not.toContain("마음카드를 하면");
+  });
+  it("세 문장은 sentence-card 한 장 안에서 첫 줄 뒤로 구분선 · 문장별 보라 박스 없음", () => {
+    expect(f).toContain('data-role="sentence-card"');
+    expect(f.indexOf("lines.map")).toBeGreaterThan(f.indexOf('data-role="sentence-card"'));
+    expect(f).toMatch(/borderTop: i === 0 \? "none" : "1px solid/);
+    expect(f).not.toMatch(/border-left:4px solid #9b8ad6/);
+  });
+});
