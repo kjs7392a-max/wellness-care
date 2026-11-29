@@ -147,7 +147,8 @@ describe("페이지 분할 — 홈은 오늘의 기록까지 · 케어 · 디렉
     // 2026-09-21 사용자 정정 "칩을 만들지 말고 마음 성향 박스 아래 탭으로 · 수직 배열" → 마음 성향 카드는 항상 위 · 그 아래 세로 줄 6개(누르면 그 아래 펼침).
     expect(healing).not.toMatch(/data-dir-tab|overflow-x:auto/);
     const rowsFn = fn("directingRows"); // 줄 목록은 헬퍼 하나 — 목록 화면과 페이지가 같이 쓴다(2026-09-22)
-    for (const id of ["todo", "music", "books", "makeup", "outfit", "walk"]) expect(rowsFn, id).toContain(`{ id: "${id}"`);
+    for (const id of ["todo", "music", "books", "style", "walk"]) expect(rowsFn, id).toContain(`{ id: "${id}"`);
+    expect(rowsFn).not.toMatch(/\{ id: "makeup"|\{ id: "outfit"/); // 2026-11-29: 메이크업·코디는 「오늘의 스타일」 한 줄
     expect(rowsFn).not.toContain('{ id: "sentences"'); // 2026-11-29: 마음과 닮은 문장은 홈에만
     expect(rowsFn).not.toContain(`{ id: "persona"`);
     expect(healing).toMatch(/directingRows\(\)/);
@@ -155,7 +156,7 @@ describe("페이지 분할 — 홈은 오늘의 기록까지 · 케어 · 디렉
     // 2026-09-22 사용자 "탭을 누르면 아예 새로운 페이지에서" → 줄을 누르면 sheet "directing"(전체 화면 · ‹ 로 복귀) · 본문은 renderDirectingBody 한 곳.
     expect(healing).toMatch(/data-dir-row=\{x\.id\} onClick=\{\(\) => patch\(\{ dirTab: x\.id, sheet: "directing" \}\)\}/);
     expect(healing).toMatch(/flex-direction:column/); // 세로 배열
-    expect(healing).not.toMatch(/renderTodoCard\(|renderMusicCard\(|renderMakeupTab\(|renderOutfitTab\(|renderSentencesTab\(|renderWalkTab\(/); // 목록 화면엔 본문이 없다
+    expect(healing).not.toMatch(/renderTodoCard\(|renderMusicCard\(|renderStyleTab\(|renderSentencesTab\(|renderWalkTab\(/); // 목록 화면엔 본문이 없다
     expect(src).toMatch(/s\.sheet === "directing" && renderDirectingSheet\(\)/);
     const body = fn("renderDirectingBody");
     expect(body).toMatch(/id === "todo"\) return renderTodoCard\(\)/);
@@ -163,8 +164,8 @@ describe("페이지 분할 — 홈은 오늘의 기록까지 · 케어 · 디렉
     expect(body).toMatch(/id === "books"\) return renderBooksTab\(\)/);
     // 2026-09-22 사용자 "전부 성별 나이는 물어야" → 여섯 페이지 전부 프로필이 없으면 프로필 화면부터 · 목록에 「내 프로필」 카드
     expect(body).toMatch(/if \(!s\.dirProfile\) return renderProfilePick\(\);/);
-    expect(body).toMatch(/id === "makeup"\) return renderMakeupTab\(s\.dirProfile\)/);
-    expect(body).toMatch(/id === "outfit"\) return renderOutfitTab\(s\.dirProfile\)/);
+    expect(body).toMatch(/id === "style"\) return renderStyleTab\(s\.dirProfile\)/);
+    expect(src).not.toMatch(/function renderMakeupTab\(|function renderOutfitTab\(/);
     expect(healing).toMatch(/data-profile-card/);
     expect(healing).toMatch(/renderProfilePick\(true\)/);
     expect(body).toMatch(/id === "sentences"\) return renderSentencesTab\(\)/);
@@ -185,13 +186,16 @@ describe("페이지 분할 — 홈은 오늘의 기록까지 · 케어 · 디렉
     expect(fn("renderSettings")).toMatch(/유형 지우기/);
     expect(fn("renderSettings")).toMatch(/removeItem\(PERSONA_STORE_KEY\)[\s\S]{0,400}wiped: true/);
     // 규칙은 화면에서 다시 적지 않는다 — 순수 모듈 호출만
-    expect(src).toMatch(/pickMakeup\(profile\.gender, ans as MakeupAnswers\)/);
-    expect(src).toMatch(/pickOutfit\(\{ temperature, weatherCode, gender: profile\.gender, ageBand: profile\.ageBand, mbti \}, ans\)/);
-    // 2026-10-20 사용자: 코디도 메이크업처럼 컨디션을 고른다 — 퀵 체크 칩(OUTFIT_QUESTIONS) · 답은 outfitAns · 다시 고르기
-    expect(fn("renderOutfitTab")).toMatch(/OUTFIT_QUESTIONS\.map\(/);
-    expect(fn("renderOutfitTab")).toMatch(/patch\(\{ outfitAns: \{ \.\.\.ans, \[q\.key\]: o\.id \} \}\)/);
-    expect(fn("renderOutfitTab")).toMatch(/patch\(\{ outfitAns: \{\} \}\)/);
-    expect(fn("renderOutfitTab")).toContain("data-outfit-condition");
+    expect(src).toMatch(/pickMakeup\(profile\.gender, mAns as MakeupAnswers\)/);
+    expect(src).toMatch(/pickOutfit\(\{ temperature, weatherCode, gender: profile\.gender, ageBand: profile\.ageBand, mbti \}, oAns\)/);
+    // 2026-11-29 「오늘의 스타일」: 6문항(styleQuestions) 한 번 · 일정은 메이크업 외출 목적으로 옮김 · 결과 메이크업 → 코디 · 다시 고르기 하나
+    const st = fn("renderStyleTab");
+    expect(st).toMatch(/styleQuestions\(profile\.gender\)/);
+    expect(st).toMatch(/occasion: occasionForScene\(profile\.gender, id\)/);
+    expect(st.indexOf("data-makeup-result")).toBeLessThan(st.indexOf("data-outfit-result"));
+    expect(st).toContain("data-outfit-condition");
+    expect(st).toMatch(/patch\(\{ makeupAns: \{\}, outfitAns: \{\} \}\)/);
+    expect(st.split("다시 고르기").length - 1).toBe(1);
     expect(src).toMatch(/sentencesFor\(input\)/);
     expect(fn("renderWalkTab")).toContain("data-walk-course");
     expect(healing).not.toMatch(/신체 건강 케어|마음 건강 케어/);

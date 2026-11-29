@@ -25,8 +25,9 @@ import {
 import { DELAY_QUESTIONS, FOLLOW_UPS, SAFETY_QUESTIONS, delayActive, delayNotice, followUpGroupsFor, safetyComplete, safetyTier, type DelayAnswers } from "./safety-screen";
 import { greetingForHour } from "./greeting";
 import { AGE_BANDS, GENDER_LABEL, PROFILE_STORE_KEY, parseProfile, serializeProfile, type AgeBand, type DirectingProfile, type Gender } from "./directing/profile";
-import { MAKEUP_QUESTIONS, pickMakeup, weatherAnalysis, type MakeupAnswers } from "./directing/makeup";
-import { OUTFIT_QUESTIONS, pickOutfit, type OutfitAnswers } from "./directing/outfit";
+import { pickMakeup, weatherAnalysis, type MakeupAnswers } from "./directing/makeup";
+import { pickOutfit, type OutfitAnswers } from "./directing/outfit";
+import { occasionForScene, styleComplete, styleQuestions } from "./directing/style";
 import { sentenceInputFromSam, sentencesFor } from "./directing/sentences";
 import { BOOK_CATEGORIES, BOOKS_BEST_AS_OF, bestBookAladinUrl, bestBookNaverUrl, bookCategory, type BookCategoryId } from "./directing/books";
 import { walkDistanceLabel, type NearbyWalk } from "./directing/nearby-walk";
@@ -61,7 +62,7 @@ const EMPTY_STATE = false;
 
 interface Session { title: string; time: string }
 
-type DirTab = "persona" | "todo" | "music" | "books" | "makeup" | "outfit" | "sentences" | "walk";
+type DirTab = "persona" | "todo" | "music" | "books" | "style" | "sentences" | "walk";
 
 interface State {
   now: Date;
@@ -1085,8 +1086,8 @@ export default function WellnessApp() {
       { id: "todo", label: "TO do it", emoji: "☘", hint: "오늘 마음에 맞는 해볼 것 셋" },
       { id: "music", label: "오늘의 추천음악", emoji: "🎧", hint: "가요·팝송 시대별 모음(7080·90년대…) · 재즈·클래식 분위기별 모음" },
       { id: "books", label: "오늘의 추천도서", emoji: "📚", hint: "에세이·시집·소설·자기개발서 분류별 베스트셀러 1~5위" },
-      { id: "makeup", label: s.dirProfile?.gender === "male" ? "오늘의 데일리케어" : "오늘의 메이크업", emoji: "💄", hint: "3초 퀵 체크로 오늘 피부에 맞게" },
-      { id: "outfit", label: "오늘의 코디", emoji: "🧥", hint: "3초 퀵 체크로 오늘 컨디션·날씨에 맞게" },
+      // 2026-11-29 사용자 확정: 「오늘의 메이크업(데일리케어)」+「오늘의 코디」 → 「오늘의 스타일」 한 줄 · 6문항 한 번 · 결과 한 장.
+      { id: "style", label: "오늘의 스타일", emoji: "✨", hint: s.dirProfile?.gender === "male" ? "6가지 퀵 체크로 오늘 데일리케어·코디를 한 번에" : "6가지 퀵 체크로 오늘 메이크업·코디를 한 번에" },
       // 「마음과 닮은 문장」 줄은 2026-11-29 사용자 지시로 라이프가이드에서 뺐다 — 홈(인사말 아래)에서만 보인다. 🚫 되살리지 말 것.
       { id: "walk", label: "오늘의 산책", emoji: "🌿", hint: "내 주변에서 가볍게 걷기 좋은 코스" },
     ];
@@ -1099,8 +1100,7 @@ export default function WellnessApp() {
     if (id === "todo") return renderTodoCard();
     if (id === "music") return renderMusicCard();
     if (id === "books") return renderBooksTab();
-    if (id === "makeup") return renderMakeupTab(s.dirProfile);
-    if (id === "outfit") return renderOutfitTab(s.dirProfile);
+    if (id === "style") return renderStyleTab(s.dirProfile);
     if (id === "sentences") return renderSentencesTab();
     return renderWalkTab();
   }
@@ -1252,27 +1252,51 @@ export default function WellnessApp() {
     );
   }
 
-  /** 오늘의 메이크업(여성) / 데일리케어(남성) — 마음온도 4문항 퀵 체크 → 표 한 줄. 규칙은 directing/makeup.ts. */
-  function renderMakeupTab(profile: DirectingProfile) {
-    const qs = MAKEUP_QUESTIONS[profile.gender];
-    const ans = s.makeupAns;
-    const complete = qs.every((q) => ans[q.key]);
-    const result = complete ? pickMakeup(profile.gender, ans as MakeupAnswers) : null;
-    const wxLine = complete && s.live ? weatherAnalysis(s.live.humidity !== null ? { temperature: s.live.temp, humidity: s.live.humidity } : null, ans.texture as string, ans.concern as string) : "";
+  /**
+   * 「오늘의 스타일」 — 2026-11-29 사용자 확정: 오늘의 메이크업(여성) / 데일리케어(남성)와 오늘의 코디를 합쳤다.
+   * 6문항 한 번(일정은 한 번만 묻고 메이크업 외출 목적으로 옮긴다 · directing/style.ts) → 결과 한 장(메이크업 → 코디) · 다시 고르기 하나.
+   * 추천 규칙은 그대로 — 메이크업 directing/makeup.ts · 코디 directing/outfit.ts. 🚫 두 줄로 다시 나누지 말 것(가드).
+   */
+  function renderStyleTab(profile: DirectingProfile) {
+    const mAns = s.makeupAns;
+    const oAns = s.outfitAns;
+    const mbti = s.personaDone?.type ?? "";
+    const qs = styleQuestions(profile.gender);
+    const complete = styleComplete(mAns, oAns);
+    const result = complete ? pickMakeup(profile.gender, mAns as MakeupAnswers) : null;
+    const wxLine = complete && s.live ? weatherAnalysis(s.live.humidity !== null ? { temperature: s.live.temp, humidity: s.live.humidity } : null, mAns.texture as string, mAns.concern as string) : "";
+    const temperature = s.live ? s.live.temp : 20;
+    const weatherCode = s.live?.key === "rain" ? "Rain" : "Clear";
+    const pick = complete ? pickOutfit({ temperature, weatherCode, gender: profile.gender, ageBand: profile.ageBand, mbti }, oAns) : null;
+    const tone: Record<string, { bg: string; ink: string; border: string }> = {
+      work: { bg: "linear-gradient(135deg,#eaf1ff 0%,#eef0fb 100%)", ink: "#2f4d8a", border: "#c9d6f2" },
+      casual: { bg: "linear-gradient(135deg,#e8f7ef 0%,#eaf6f0 100%)", ink: "#245c48", border: "#bfe2cf" },
+      date: { bg: "linear-gradient(135deg,#ffe9ef 0%,#fdeef3 100%)", ink: "#8a3a55", border: "#f2c7d4" },
+      gathering: { bg: "linear-gradient(135deg,#fff4dd 0%,#fff7e6 100%)", ink: "#7a5a12", border: "#f0dfae" },
+    };
+    const c = pick?.card;
+    const tn = c ? tone[c.scene] : null;
+    const choose = (from: "outfit" | "makeup", key: string, id: string) => {
+      if (from === "makeup") { patch({ makeupAns: { ...mAns, [key]: id } }); return; }
+      // 일정은 코디·메이크업 둘 다 쓴다 — 메이크업 외출 목적으로 함께 옮긴다.
+      if (key === "scene") patch({ outfitAns: { ...oAns, scene: id }, makeupAns: { ...mAns, occasion: occasionForScene(profile.gender, id) } });
+      else patch({ outfitAns: { ...oAns, [key]: id } });
+    };
+    const picked = (from: "outfit" | "makeup", key: string) => from === "makeup" ? (mAns as Record<string, string | undefined>)[key] : (oAns as Record<string, string | undefined>)[key];
     return (
       <div style={sx("display:flex; flex-direction:column; gap:14px")}>
-        <div style={sx("display:flex; flex-direction:column; gap:12px; padding:20px 18px; border-radius:22px; background:linear-gradient(120deg,#fff1e4 0%,#ffe6ec 100%); border:1px solid #f6cfc4; box-shadow:0 10px 24px rgba(214,130,108,0.2)")}>
-          <div style={sx("font-size:16px; font-weight:700; color:#8a4a3c")}>{profile.gender === "male" ? "오늘의 데일리케어" : "오늘의 메이크업"}</div>
-          <div style={sx("font-size:13px; color:#9a5f4c; line-height:1.6")}>지금 거울 속 내 모습은 어떤가요? (3초 퀵 체크)</div>
-          {s.live && s.live.humidity !== null && <div style={sx("font-size:12px; color:#9a5f4c; line-height:1.6; text-wrap:pretty")}>💡 현재 외부 데이터(기온 {s.live.temp}°C, 습도 {s.live.humidity}%)와 컨디션을 통합 분석합니다.</div>}
-          {qs.map((q) => (
-            <div key={q.key} style={sx("display:flex; flex-direction:column; gap:7px")}>
-              <div style={sx("font-size:12.5px; font-weight:800; color:#8a4a3c")}>{q.title}</div>
+        <div data-style-check style={sx("display:flex; flex-direction:column; gap:12px; padding:20px 18px; border-radius:22px; background:linear-gradient(120deg,#eef0fb 0%,#f2edfa 100%); border:1px solid #cfc5ea; box-shadow:0 10px 24px rgba(80,88,140,0.16)")}>
+          <div style={sx("font-size:16px; font-weight:700; color:#4a3f80")}>오늘의 스타일</div>
+          <div style={sx("font-size:13px; color:#5f5397; line-height:1.6")}>오늘 일정과 몸·마음, 피부는 어떤가요? (6가지 퀵 체크)</div>
+          <div style={sx("font-size:12px; color:#5f5397; line-height:1.6; text-wrap:pretty")}>💡 {s.live ? `지금 날씨(기온 ${s.live.temp}°C${s.live.humidity !== null ? `, 습도 ${s.live.humidity}%` : ""})` : "오늘 날씨"}{mbti ? `와 ${mbti} 성향` : ""}, 고른 답을 함께 반영해요 · {GENDER_LABEL[profile.gender]} · {profile.ageBand}</div>
+          {qs.map(({ from, q }) => (
+            <div key={q.key} data-style-q={q.key} style={sx("display:flex; flex-direction:column; gap:7px")}>
+              <div style={sx("font-size:12.5px; font-weight:800; color:#4a3f80")}>{q.title}</div>
               <div style={{ ...sx("display:grid; gap:7px"), gridTemplateColumns: `repeat(${q.options.length === 3 ? 3 : 2},1fr)` }}>
                 {q.options.map((o) => {
-                  const on = ans[q.key] === o.id;
+                  const on = picked(from, q.key) === o.id;
                   return (
-                    <div key={o.id} onClick={() => patch({ makeupAns: { ...ans, [q.key]: o.id } })} style={{ ...sx("cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:3px; padding:10px 6px; border-radius:13px; border:1.5px solid; text-align:center; word-break:keep-all"), background: on ? "#e0876c" : "#fff", color: on ? "#fff" : "#8a4a3c", borderColor: on ? "#e0876c" : "#f0cfc4" }}>
+                    <div key={o.id} onClick={() => choose(from, q.key, o.id)} style={{ ...sx("cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:3px; padding:10px 6px; border-radius:13px; border:1.5px solid; text-align:center; word-break:keep-all"), background: on ? "#7a6bc4" : "#fff", color: on ? "#fff" : "#4a3f80", borderColor: on ? "#7a6bc4" : "#cfc5ea" }}>
                       <div style={sx("font-size:20px; line-height:1")}>{o.emoji}</div>
                       <div style={sx("font-size:12.5px; font-weight:800; line-height:1.35")}>{o.label}</div>
                       {o.sub && <div style={{ ...sx("font-size:10.5px; font-weight:600; line-height:1.3"), opacity: 0.85 }}>{o.sub}</div>}
@@ -1285,6 +1309,7 @@ export default function WellnessApp() {
         </div>
         {result && (
           <div data-makeup-result style={sx("display:flex; flex-direction:column; gap:12px; padding:20px 18px; border-radius:22px; background:#fff; border:1.5px solid #f0cfc4; box-shadow:0 10px 22px rgba(214,130,108,0.16)")}>
+            <div style={sx("font-size:12px; font-weight:800; color:#e0876c")}>{profile.gender === "male" ? "오늘의 데일리케어" : "오늘의 메이크업"}</div>
             <div style={sx("display:flex; align-items:center; gap:10px")}>
               <div style={sx("font-size:26px; line-height:1")}>{result.emoji}</div>
               <div style={sx("flex:1; font-size:16px; font-weight:800; color:#8a4a3c; text-wrap:pretty")}>{result.title}</div>
@@ -1300,57 +1325,11 @@ export default function WellnessApp() {
             ))}
             <div style={sx("font-size:13px; color:#3f3a5e; line-height:1.7; white-space:pre-line; text-wrap:pretty; padding:12px 13px; border-radius:13px; background:#f2edfa; border:1px solid #cfc5ea")}>{result.tip}</div>
             {wxLine && <div style={sx("font-size:12.5px; color:#3a4a72; line-height:1.6; text-wrap:pretty; padding:10px 12px; border-radius:12px; background:#eaf6fb; border:1px solid #c9dfe8")}>🌤 {wxLine}</div>}
-            <div onClick={() => patch({ makeupAns: {} })} style={sx("cursor:pointer; text-align:center; padding:11px; border-radius:13px; background:#fff; border:1.5px solid #f0cfc4; font-size:13px; font-weight:800; color:#8a4a3c")}>다시 고르기</div>
           </div>
         )}
-      </div>
-    );
-  }
-
-  /**
-   * 오늘의 코디 — 메이크업처럼 3초 퀵 체크(몸 컨디션·기분·일정)를 고르면 그 일정의 카드 한 장(2026-10-20 사용자 지시
-   *   "오늘의코디도 메이크업처럼 컨디션을 고를수 있게"). 옷 규칙은 directing/outfit.ts 원본 그대로 · 컨디션은 신발 한 칸과 조언 두 줄로 반영(pickOutfit).
-   */
-  function renderOutfitTab(profile: DirectingProfile) {
-    const mbti = s.personaDone?.type ?? "";
-    const temperature = s.live ? s.live.temp : 20;
-    const weatherCode = s.live?.key === "rain" ? "Rain" : "Clear";
-    const ans = s.outfitAns;
-    const pick = pickOutfit({ temperature, weatherCode, gender: profile.gender, ageBand: profile.ageBand, mbti }, ans);
-    const tone: Record<string, { bg: string; ink: string; border: string }> = {
-      work: { bg: "linear-gradient(135deg,#eaf1ff 0%,#eef0fb 100%)", ink: "#2f4d8a", border: "#c9d6f2" },
-      casual: { bg: "linear-gradient(135deg,#e8f7ef 0%,#eaf6f0 100%)", ink: "#245c48", border: "#bfe2cf" },
-      date: { bg: "linear-gradient(135deg,#ffe9ef 0%,#fdeef3 100%)", ink: "#8a3a55", border: "#f2c7d4" },
-      gathering: { bg: "linear-gradient(135deg,#fff4dd 0%,#fff7e6 100%)", ink: "#7a5a12", border: "#f0dfae" },
-    };
-    const c = pick?.card;
-    const tn = c ? tone[c.scene] : null;
-    return (
-      <div style={sx("display:flex; flex-direction:column; gap:14px")}>
-        <div data-outfit-check style={sx("display:flex; flex-direction:column; gap:12px; padding:20px 18px; border-radius:22px; background:linear-gradient(120deg,#eef0fb 0%,#f2edfa 100%); border:1px solid #cfc5ea; box-shadow:0 10px 24px rgba(80,88,140,0.16)")}>
-          <div style={sx("font-size:16px; font-weight:700; color:#4a3f80")}>오늘의 코디</div>
-          <div style={sx("font-size:13px; color:#5f5397; line-height:1.6")}>오늘 몸과 마음은 어떤가요? (3초 퀵 체크)</div>
-          <div style={sx("font-size:12px; color:#5f5397; line-height:1.6; text-wrap:pretty")}>💡 {s.live ? `지금 날씨(기온 ${s.live.temp}°C)` : "오늘 날씨"}{mbti ? `와 ${mbti} 성향` : ""}, 고른 컨디션을 함께 반영해요 · {GENDER_LABEL[profile.gender]} · {profile.ageBand}</div>
-          {OUTFIT_QUESTIONS.map((q) => (
-            <div key={q.key} style={sx("display:flex; flex-direction:column; gap:7px")}>
-              <div style={sx("font-size:12.5px; font-weight:800; color:#4a3f80")}>{q.title}</div>
-              <div style={{ ...sx("display:grid; gap:7px"), gridTemplateColumns: `repeat(${q.options.length === 3 ? 3 : 2},1fr)` }}>
-                {q.options.map((o) => {
-                  const on = ans[q.key] === o.id;
-                  return (
-                    <div key={o.id} onClick={() => patch({ outfitAns: { ...ans, [q.key]: o.id } })} style={{ ...sx("cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:3px; padding:10px 6px; border-radius:13px; border:1.5px solid; text-align:center; word-break:keep-all"), background: on ? "#7a6bc4" : "#fff", color: on ? "#fff" : "#4a3f80", borderColor: on ? "#7a6bc4" : "#cfc5ea" }}>
-                      <div style={sx("font-size:20px; line-height:1")}>{o.emoji}</div>
-                      <div style={sx("font-size:12.5px; font-weight:800; line-height:1.35")}>{o.label}</div>
-                      {o.sub && <div style={{ ...sx("font-size:10.5px; font-weight:600; line-height:1.3"), opacity: 0.85 }}>{o.sub}</div>}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </div>
         {pick && c && tn && (
           <div data-outfit-result data-outfit-scene={c.scene} style={{ ...sx("display:flex; flex-direction:column; gap:12px; padding:18px; border-radius:22px; border:1.5px solid; box-shadow:0 8px 20px rgba(45,92,110,0.08)"), background: tn.bg, borderColor: tn.border }}>
+            <div style={{ ...sx("font-size:12px; font-weight:800"), color: tn.ink }}>오늘의 코디</div>
             <div style={{ ...sx("font-size:12px; font-weight:800; letter-spacing:0.02em"), color: tn.ink }}>{c.timeLabel}</div>
             <div style={sx("font-size:16px; font-weight:800; color:#2d3748")}>{c.headline}</div>
             <div style={sx("font-size:13px; color:#3a4a72; line-height:1.65; text-wrap:pretty")}>{c.description}</div>
@@ -1377,9 +1356,9 @@ export default function WellnessApp() {
             </div>
             <a href={`https://search.naver.com/search.naver?query=${encodeURIComponent(c.naverSearchQuery)}`} target="_blank" rel="noopener noreferrer" style={{ ...sx("display:block; text-align:center; padding:12px; border-radius:13px; font-size:13px; font-weight:800; color:#fff; text-decoration:none"), background: tn.ink }}>네이버 블로그에서 더 보기 ›</a>
             <div style={sx("text-align:center; font-size:11px; color:#8ba8b3")}>검색어: {c.naverSearchQuery}</div>
-            <div onClick={() => patch({ outfitAns: {} })} style={{ ...sx("cursor:pointer; text-align:center; padding:11px; border-radius:13px; background:#fff; border:1.5px solid; font-size:13px; font-weight:800"), color: tn.ink, borderColor: tn.border }}>다시 고르기</div>
           </div>
         )}
+        {complete && <div data-style-reset onClick={() => patch({ makeupAns: {}, outfitAns: {} })} style={sx("cursor:pointer; text-align:center; padding:12px; border-radius:13px; background:#fff; border:1.5px solid #cfc5ea; font-size:13px; font-weight:800; color:#4a3f80")}>다시 고르기</div>}
       </div>
     );
   }
