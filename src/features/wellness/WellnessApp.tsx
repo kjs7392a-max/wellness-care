@@ -144,6 +144,8 @@ interface State {
   dirDraft: { gender: Gender | null; ageBand: AgeBand | null };
   /** 라이프가이드 목록의 「성별·나이대 고르기」 카드 접힘(2026-11-29 사용자 지시 「숨기기·보기」). 세션 동안만 · 기본은 펼침. */
   profilePickHidden: boolean;
+  /** 라이프가이드 「내 프로필」 카드에서 성별·나이대 고르기를 펼쳤는가(2026-11-29 「바꾸기」 → 「보기·숨기기」). 기본 접힘. */
+  profileEditOpen: boolean;
   /** 메이크업 4문항 답(질감·톤·고민·목적). 넷 다 있어야 결과. */
   makeupAns: Partial<MakeupAnswers>;
   /** 오늘의 코디 3초 퀵 체크 답(몸 컨디션·기분·일정 · 2026-10-20) */
@@ -203,7 +205,7 @@ export default function WellnessApp() {
   const [s, setS] = useState<State>(() => ({
     now: new Date(0), // hydration 안전: 마운트 후 실제 시각으로 교체
     msgSeed: null,
-    dirTab: "persona", bookCat: "essay", bookPick: null, dirProfile: null, dirDraft: { gender: null, ageBand: null }, profilePickHidden: false, makeupAns: {}, outfitAns: {},
+    dirTab: "persona", bookCat: "essay", bookPick: null, dirProfile: null, dirDraft: { gender: null, ageBand: null }, profilePickHidden: false, profileEditOpen: false, makeupAns: {}, outfitAns: {},
     parq: {}, parq2: {}, delay: {}, pick: null, persona: {}, personaIdx: 0, personaDone: null, personaPage: 1, parqOnly: false, recheck: null, onboardSavedAt: null, skipParq: false, perms: {}, area: "all", program: null,
     musicKey: "kpop", musicGroup: null, musicItem: 0,
     authed: false, guest: true, loginId: "", loginPw: "", ob: 0, tab: "home", sheet: null,
@@ -1119,12 +1121,16 @@ export default function WellnessApp() {
           {renderPersonaCard()}
           {/* 내 프로필(성별·나이대) — 마음온도 프로필 단계 자리. 없으면 여기서 바로 고르고, 있으면 값 + 「바꾸기」(2026-09-22). */}
           {s.dirProfile ? (
-            <div data-profile-card onClick={() => patch({ dirProfile: null, dirDraft: { gender: s.dirProfile?.gender ?? null, ageBand: s.dirProfile?.ageBand ?? null } })} style={sx("cursor:pointer; display:flex; align-items:center; gap:12px; padding:13px 16px; border-radius:16px; background:#f7f5fc; border:1px solid #d9d2ec")}>
-              <div style={sx("flex:1; min-width:0; display:flex; flex-direction:column; gap:2px")}>
-                <div style={sx("font-size:12px; font-weight:800; color:#7a6bc4")}>내 프로필</div>
-                <div style={sx("font-size:14px; font-weight:700; color:#2d5c6e")}>{GENDER_LABEL[s.dirProfile.gender]} · {s.dirProfile.ageBand}</div>
+            // 2026-11-29 사용자 지시: 「바꾸기 ›」 대신 「보기·숨기기」 — 보기 = 바로 아래에 성별·나이대 고르기를 펼친다(저장하면 다시 접힘).
+            <div data-profile-card style={sx("display:flex; flex-direction:column; gap:12px")}>
+              <div style={sx("display:flex; align-items:center; gap:12px; padding:13px 16px; border-radius:16px; background:#f7f5fc; border:1px solid #d9d2ec")}>
+                <div style={sx("flex:1; min-width:0; display:flex; flex-direction:column; gap:2px")}>
+                  <div style={sx("font-size:12px; font-weight:800; color:#7a6bc4")}>내 프로필</div>
+                  <div style={sx("font-size:14px; font-weight:700; color:#2d5c6e")}>{GENDER_LABEL[s.dirProfile.gender]} · {s.dirProfile.ageBand}</div>
+                </div>
+                <div data-role="profile-edit-toggle" onClick={() => patch(s.profileEditOpen ? { profileEditOpen: false } : { profileEditOpen: true, dirDraft: { gender: s.dirProfile?.gender ?? null, ageBand: s.dirProfile?.ageBand ?? null } })} style={sx("cursor:pointer; flex:none; padding:6px 12px; border-radius:999px; font-size:12px; font-weight:800; white-space:nowrap; background:#f2edfa; color:#5f5397; border:1px solid #cfc5ea")}>{s.profileEditOpen ? "숨기기" : "보기"}</div>
               </div>
-              <div style={sx("flex:none; font-size:12.5px; font-weight:800; color:#7a6bc4")}>바꾸기 ›</div>
+              {s.profileEditOpen && renderProfilePick()}
             </div>
           ) : (
             <div data-profile-card>{renderProfilePick(true)}</div>
@@ -1219,7 +1225,7 @@ export default function WellnessApp() {
       if (!ready) return;
       const p: DirectingProfile = { gender: d.gender as Gender, ageBand: d.ageBand as AgeBand };
       try { storage()?.setItem(PROFILE_STORE_KEY, serializeProfile(p)); } catch { /* 저장 못 해도 이 세션은 쓴다 */ }
-      patch({ dirProfile: p });
+      patch({ dirProfile: p, profileEditOpen: false });
     };
     const chip = (on: boolean) => ({ ...sx("cursor:pointer; flex:1; text-align:center; padding:11px 6px; border-radius:13px; font-size:13.5px; font-weight:800; border:1.5px solid; word-break:keep-all"), background: on ? "#7a6bc4" : "#fff", color: on ? "#fff" : "#4a3f80", borderColor: on ? "#7a6bc4" : "#c4b8ec" });
     const hidden = collapsible && s.profilePickHidden;

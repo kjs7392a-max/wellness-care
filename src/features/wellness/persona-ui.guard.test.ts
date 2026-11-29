@@ -459,3 +459,12 @@ describe("라이프가이드 성별·나이대 카드 「숨기기·보기」(20
     expect(src).toMatch(/\{!hidden && <>/);
   });
 });
+
+describe("라이프가이드 「내 프로필」 카드 = 「바꾸기」 대신 보기·숨기기(2026-11-29 사용자 지시)", () => {
+  it("바꾸기 글자 없음 · 토글이 profileEditOpen 을 뒤집고 펼치면 renderProfilePick · 저장하면 접힘", () => {
+    expect(src).not.toContain("바꾸기 ›");
+    expect(src).toMatch(/data-role="profile-edit-toggle"[^\n]*\{s\.profileEditOpen \? "숨기기" : "보기"\}/);
+    expect(src).toMatch(/\{s\.profileEditOpen && renderProfilePick\(\)\}/);
+    expect(src).toMatch(/patch\(\{ dirProfile: p, profileEditOpen: false \}\)/);
+  });
+});
