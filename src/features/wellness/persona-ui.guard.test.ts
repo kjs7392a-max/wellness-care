@@ -146,7 +146,8 @@ describe("페이지 분할 — 홈은 오늘의 기록까지 · 케어 · 디렉
     // 2026-09-21 사용자 정정 "칩을 만들지 말고 마음 성향 박스 아래 탭으로 · 수직 배열" → 마음 성향 카드는 항상 위 · 그 아래 세로 줄 6개(누르면 그 아래 펼침).
     expect(healing).not.toMatch(/data-dir-tab|overflow-x:auto/);
     const rowsFn = fn("directingRows"); // 줄 목록은 헬퍼 하나 — 목록 화면과 페이지가 같이 쓴다(2026-09-22)
-    for (const id of ["todo", "music", "books", "makeup", "outfit", "sentences", "walk"]) expect(rowsFn, id).toContain(`{ id: "${id}"`);
+    for (const id of ["todo", "music", "books", "makeup", "outfit", "walk"]) expect(rowsFn, id).toContain(`{ id: "${id}"`);
+    expect(rowsFn).not.toContain('{ id: "sentences"'); // 2026-11-29: 마음과 닮은 문장은 홈에만
     expect(rowsFn).not.toContain(`{ id: "persona"`);
     expect(healing).toMatch(/directingRows\(\)/);
     expect(healing).toMatch(/\{renderPersonaCard\(\)\}/);
@@ -436,5 +437,15 @@ describe("홈 인사말 한 줄(2026-11-29 사용자 지시)", () => {
     const m = src.match(/data-role="home-greeting" style=\{sx\("font-size:(\d+)px;[^"]*white-space:nowrap/);
     expect(m).not.toBeNull();
     expect(Number(m![1])).toBeLessThanOrEqual(18);
+  });
+});
+
+describe("「설정」 단추 = my 탭 머리줄만(2026-11-29 사용자 지시)", () => {
+  const fnOf = (name: string) => { const a = src.indexOf(`function ${name}(`); return src.slice(a, src.indexOf("\n  function ", a + 10)); };
+  it("홈에는 설정 단추가 없고, 나의 기록 머리줄이 renderSettingsButton 을 부른다", () => {
+    expect(fnOf("renderHome")).not.toMatch(/sheet: "settings"|renderSettingsButton\(/);
+    const rec = fnOf("renderRecords");
+    expect(rec).toMatch(/>나의 기록<\/div>\s*\{renderSettingsButton\(\)\}/);
+    expect(fnOf("renderSettingsButton")).toMatch(/patch\(\{ sheet: "settings" \}\)[\s\S]*>설정<\/div>/);
   });
 });

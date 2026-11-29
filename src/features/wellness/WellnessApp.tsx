@@ -917,14 +917,7 @@ export default function WellnessApp() {
             {/* 2026-11-29 사용자 지시: 인사말을 한 줄로(두 줄로 접혀 홈이 폰 한 화면을 넘겼다). 360px 폭 실측 — 가장 긴 인사말 18px = 192px · 칸 195px. */}
             <div data-role="home-greeting" style={sx("font-size:18px; font-weight:700; color:#2d5c6e; letter-spacing:-0.025em; white-space:nowrap")}>{greeting}</div>
           </div>
-          {/* 2026-09-13 사용자 지시: 아래 탭에서 설정을 빼는 대신 **톱니 옆에 「설정」이라고 적는다** — 아이콘만으로는 못 찾는다. */}
-          <div onClick={() => patch({ sheet: "settings" })} style={sx("cursor:pointer; flex:none; height:42px; padding:0 10px 0 8px; border-radius:999px; background:#fff; border:1px solid #c9d6dc; display:flex; align-items:center; gap:6px; box-shadow:0 2px 8px rgba(45,92,110,0.06)")}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="#7a6bc4" strokeWidth="1.9" strokeLinecap="round" style={{ width: 19, height: 19, flex: "none" }}>
-              <path d="M12 4.2l1.5 1.9 2.4-.5.5 2.4 1.9 1.5-1.1 2.2 1.1 2.2-1.9 1.5-.5 2.4-2.4-.5L12 19.8l-1.5-1.9-2.4.5-.5-2.4-1.9-1.5L6.8 12 5.7 9.8l1.9-1.5.5-2.4 2.4.5z" strokeLinejoin="round" />
-              <circle cx="12" cy="12" r="2.6" />
-            </svg>
-            <div style={sx("font-size:12.5px; font-weight:700; color:#7a6bc4; white-space:nowrap")}>설정</div>
-          </div>
+          {/* 「설정」 단추는 2026-11-29 사용자 지시로 my 탭(나의 기록 머리줄)으로 옮겼다 — 홈에는 안 보인다. 🚫 홈에 되살리지 말 것. */}
         </div>
 
         {/* 마음과 닮은 문장 — 옛 웰컴 문장 카드 자리(2026-11-29). 라이프가이드 페이지와 같은 함수를 쓴다.
@@ -1089,7 +1082,7 @@ export default function WellnessApp() {
       { id: "books", label: "오늘의 추천도서", emoji: "📚", hint: "에세이·시집·소설·자기개발서 분류별 베스트셀러 1~5위" },
       { id: "makeup", label: s.dirProfile?.gender === "male" ? "오늘의 데일리케어" : "오늘의 메이크업", emoji: "💄", hint: "3초 퀵 체크로 오늘 피부에 맞게" },
       { id: "outfit", label: "오늘의 코디", emoji: "🧥", hint: "3초 퀵 체크로 오늘 컨디션·날씨에 맞게" },
-      { id: "sentences", label: "마음과 닮은 문장", emoji: "📖", hint: "지금 마음에 가까운 세 문장" },
+      // 「마음과 닮은 문장」 줄은 2026-11-29 사용자 지시로 라이프가이드에서 뺐다 — 홈(인사말 아래)에서만 보인다. 🚫 되살리지 말 것.
       { id: "walk", label: "오늘의 산책", emoji: "🌿", hint: "내 주변에서 가볍게 걷기 좋은 코스" },
     ];
   }
@@ -1753,6 +1746,19 @@ export default function WellnessApp() {
     );
   }
 
+  /** 「설정」 단추(톱니 + 글자 · 2026-09-13 「아이콘만으로는 못 찾는다」). 2026-11-29 사용자 지시로 홈 머리줄 → my 탭 머리줄. */
+  function renderSettingsButton() {
+    return (
+      <div data-role="settings-button" onClick={() => patch({ sheet: "settings" })} style={sx("cursor:pointer; flex:none; height:42px; padding:0 13px 0 10px; border-radius:999px; background:#fff; border:1px solid #c9d6dc; display:flex; align-items:center; gap:6px; box-shadow:0 2px 8px rgba(45,92,110,0.06)")}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="#7a6bc4" strokeWidth="1.9" strokeLinecap="round" style={{ width: 19, height: 19, flex: "none" }}>
+          <path d="M12 4.2l1.5 1.9 2.4-.5.5 2.4 1.9 1.5-1.1 2.2 1.1 2.2-1.9 1.5-.5 2.4-2.4-.5L12 19.8l-1.5-1.9-2.4.5-.5-2.4-1.9-1.5L6.8 12 5.7 9.8l1.9-1.5.5-2.4 2.4.5z" strokeLinejoin="round" />
+          <circle cx="12" cy="12" r="2.6" />
+        </svg>
+        <div style={sx("font-size:12.5px; font-weight:700; color:#7a6bc4; white-space:nowrap")}>설정</div>
+      </div>
+    );
+  }
+
   function renderRecords(inSheet = false) {
     // 월별 기록장 — 원장(하루 한 줄)에서 고른 달만 모아 요약. 규칙은 monthly.ts(condition.ts 주간 규칙 재사용).
     const records = mockRecordsUntil(s.now);
@@ -1800,7 +1806,12 @@ export default function WellnessApp() {
     const body = (
       <div style={{ ...sx("flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:13px; padding:14px 20px"), paddingBottom: inSheet ? 28 : 96 }}>
         {/* 시트로 열 때는 위 머리줄이 제목을 맡으므로 여기 제목은 안 그린다. */}
-        {!inSheet && <div style={sx("font-size:22px; font-weight:700; color:#2d5c6e; letter-spacing:-0.025em; padding-top:6px")}>나의 기록</div>}
+        {!inSheet && (
+          <div style={sx("display:flex; align-items:center; gap:10px; padding-top:6px")}>
+            <div style={sx("flex:1; min-width:0; font-size:22px; font-weight:700; color:#2d5c6e; letter-spacing:-0.025em")}>나의 기록</div>
+            {renderSettingsButton()}
+          </div>
+        )}
 
         {/* 월 넘기기 — 첫 기록 달 ~ 이번 달 */}
         <div style={sx("display:flex; align-items:center; justify-content:space-between; gap:10px")}>
