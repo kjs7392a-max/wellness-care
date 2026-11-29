@@ -166,7 +166,7 @@ describe("페이지 분할 — 홈은 오늘의 기록까지 · 케어 · 디렉
     expect(body).toMatch(/id === "makeup"\) return renderMakeupTab\(s\.dirProfile\)/);
     expect(body).toMatch(/id === "outfit"\) return renderOutfitTab\(s\.dirProfile\)/);
     expect(healing).toMatch(/data-profile-card/);
-    expect(healing).toMatch(/renderProfilePick\(\)/);
+    expect(healing).toMatch(/renderProfilePick\(true\)/);
     expect(body).toMatch(/id === "sentences"\) return renderSentencesTab\(\)/);
     expect(body).toMatch(/return renderWalkTab\(\)/);
     expect(fn("renderDirectingSheet")).toMatch(/onClick=\{\(\) => patch\(\{ sheet: null \}\)\}[^\n]*‹/);
@@ -448,5 +448,14 @@ describe("「설정」 단추 = my 탭 머리줄만(2026-11-29 사용자 지시)
     const rec = fnOf("renderRecords");
     expect(rec).toMatch(/>나의 기록<\/div>\s*\{renderSettingsButton\(\)\}/);
     expect(fnOf("renderSettingsButton")).toMatch(/patch\(\{ sheet: "settings" \}\)[\s\S]*>설정<\/div>/);
+  });
+});
+
+describe("라이프가이드 성별·나이대 카드 「숨기기·보기」(2026-11-29 사용자 지시)", () => {
+  it("목록 카드만 접을 수 있고(renderProfilePick(true)) 접으면 제목 줄만 남는다", () => {
+    expect(src).toContain("renderProfilePick(true)");
+    expect(src).toMatch(/const hidden = collapsible && s\.profilePickHidden;/);
+    expect(src).toMatch(/data-role="profile-pick-toggle"[^\n]*\{hidden \? "보기" : "숨기기"\}/);
+    expect(src).toMatch(/\{!hidden && <>/);
   });
 });

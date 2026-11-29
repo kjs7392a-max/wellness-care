@@ -142,6 +142,8 @@ interface State {
   /** 코디·메이크업용 성별·나이대(기기 저장 · directing/profile.ts). null = 아직 안 골랐다. */
   dirProfile: DirectingProfile | null;
   dirDraft: { gender: Gender | null; ageBand: AgeBand | null };
+  /** 라이프가이드 목록의 「성별·나이대 고르기」 카드 접힘(2026-11-29 사용자 지시 「숨기기·보기」). 세션 동안만 · 기본은 펼침. */
+  profilePickHidden: boolean;
   /** 메이크업 4문항 답(질감·톤·고민·목적). 넷 다 있어야 결과. */
   makeupAns: Partial<MakeupAnswers>;
   /** 오늘의 코디 3초 퀵 체크 답(몸 컨디션·기분·일정 · 2026-10-20) */
@@ -201,7 +203,7 @@ export default function WellnessApp() {
   const [s, setS] = useState<State>(() => ({
     now: new Date(0), // hydration 안전: 마운트 후 실제 시각으로 교체
     msgSeed: null,
-    dirTab: "persona", bookCat: "essay", bookPick: null, dirProfile: null, dirDraft: { gender: null, ageBand: null }, makeupAns: {}, outfitAns: {},
+    dirTab: "persona", bookCat: "essay", bookPick: null, dirProfile: null, dirDraft: { gender: null, ageBand: null }, profilePickHidden: false, makeupAns: {}, outfitAns: {},
     parq: {}, parq2: {}, delay: {}, pick: null, persona: {}, personaIdx: 0, personaDone: null, personaPage: 1, parqOnly: false, recheck: null, onboardSavedAt: null, skipParq: false, perms: {}, area: "all", program: null,
     musicKey: "kpop", musicGroup: null, musicItem: 0,
     authed: false, guest: true, loginId: "", loginPw: "", ob: 0, tab: "home", sheet: null,
@@ -1125,7 +1127,7 @@ export default function WellnessApp() {
               <div style={sx("flex:none; font-size:12.5px; font-weight:800; color:#7a6bc4")}>바꾸기 ›</div>
             </div>
           ) : (
-            <div data-profile-card>{renderProfilePick()}</div>
+            <div data-profile-card>{renderProfilePick(true)}</div>
           )}
           {rows.map((x) => (
             <div key={x.id} data-dir-row={x.id} onClick={() => patch({ dirTab: x.id, sheet: "directing" })} style={sx("cursor:pointer; display:flex; align-items:center; gap:12px; padding:16px 16px; border-radius:18px; border:1.5px solid #9ccdb8; background:#fff; box-shadow:0 4px 12px rgba(45,92,110,0.06)")}>
@@ -1210,7 +1212,7 @@ export default function WellnessApp() {
   }
 
   /** 성별·나이대 한 번 고르기 — 디렉팅 어느 페이지든 첫 진입(2026-09-21 코디·메이크업만 → 2026-09-22 사용자 지시로 전부). 기기에 저장(PROFILE_STORE_KEY) · 목록 카드·설정에서 바꿀 수 있다. */
-  function renderProfilePick() {
+  function renderProfilePick(collapsible = false) {
     const d = s.dirDraft;
     const ready = d.gender !== null && d.ageBand !== null;
     const save = () => {
@@ -1220,9 +1222,15 @@ export default function WellnessApp() {
       patch({ dirProfile: p });
     };
     const chip = (on: boolean) => ({ ...sx("cursor:pointer; flex:1; text-align:center; padding:11px 6px; border-radius:13px; font-size:13.5px; font-weight:800; border:1.5px solid; word-break:keep-all"), background: on ? "#7a6bc4" : "#fff", color: on ? "#fff" : "#4a3f80", borderColor: on ? "#7a6bc4" : "#c4b8ec" });
+    const hidden = collapsible && s.profilePickHidden;
     return (
       <div style={sx("display:flex; flex-direction:column; gap:14px; padding:20px 18px; border-radius:22px; background:#fff; border:1.5px solid #c7c0e8; box-shadow:0 10px 22px rgba(80,88,140,0.16)")}>
-        <div style={sx("font-size:16px; font-weight:700; color:#2d5c6e")}>디렉팅은 성별과 나이대에 맞춰 드려요</div>
+        {/* 2026-11-29 사용자 지시: 라이프가이드 목록에서는 이 카드에 「숨기기·보기」 — 접으면 제목 줄만. 디렉팅 페이지 안(첫 진입 관문)에서는 늘 펼침. */}
+        <div style={sx("display:flex; align-items:center; gap:10px")}>
+          <div style={sx("flex:1; min-width:0; font-size:16px; font-weight:700; color:#2d5c6e; word-break:keep-all")}>디렉팅은 성별과 나이대에 맞춰 드려요</div>
+          {collapsible && <div data-role="profile-pick-toggle" onClick={() => patch({ profilePickHidden: !hidden })} style={sx("cursor:pointer; flex:none; padding:6px 12px; border-radius:999px; font-size:12px; font-weight:800; white-space:nowrap; background:#f2edfa; color:#5f5397; border:1px solid #cfc5ea")}>{hidden ? "보기" : "숨기기"}</div>}
+        </div>
+        {!hidden && <>
         <div style={sx("font-size:12.5px; color:#6b8c9a; line-height:1.6; text-wrap:pretty")}>한 번만 고르면 이 기기에 저장돼요. 설정에서 언제든 바꿀 수 있어요.</div>
         <div style={sx("font-size:12px; font-weight:800; color:#4a3f80")}>성별</div>
         <div style={sx("display:flex; gap:8px")}>
@@ -1233,6 +1241,7 @@ export default function WellnessApp() {
           {AGE_BANDS.map((b) => <div key={b} onClick={() => patch({ dirDraft: { ...d, ageBand: b } })} style={chip(d.ageBand === b)}>{b}</div>)}
         </div>
         <div onClick={save} style={{ ...sx("cursor:pointer; text-align:center; padding:14px; border-radius:14px; font-size:14px; font-weight:800; color:#fff; transition:background 0.2s"), background: ready ? "#2d7a5f" : "#c9d6dc" }}>저장하고 보기</div>
+        </>}
       </div>
     );
   }
