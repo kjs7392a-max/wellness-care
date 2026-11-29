@@ -908,7 +908,7 @@ export default function WellnessApp() {
     // 라이프가이드의 「마음과 닮은 문장」을 넣는다. 문장 규칙은 renderSentencesTab(→ directing/sentences.ts) 그대로.
     // 🚫 웰컴 문장 카드·오늘의 기록을 홈에 되살리지 말 것(가드).
     return (
-      <div style={sx("flex:1; overflow-y:auto; display:grid; align-content:start; gap:16px; padding:10px 20px 96px")}>
+      <div data-role="home-scroll" style={sx("flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:16px; padding:10px 20px 96px")}>
         {/* 헤더 */}
         <div style={sx("display:flex; align-items:center; gap:12px; padding-top:6px")}>
           <div style={sx(`width:46px; height:46px; border-radius:16px; flex:none; overflow:hidden; background:url(${IMG}/app-icon.png) center/cover; box-shadow:0 4px 12px rgba(23,185,138,0.24)`)} />
@@ -928,16 +928,19 @@ export default function WellnessApp() {
 
         {/* 마음과 닮은 문장 — 옛 웰컴 문장 카드 자리(2026-11-29). 라이프가이드 페이지와 같은 함수를 쓴다. */}
         <div data-role="home-sentences">{renderSentencesTab()}</div>
-        {/* 2026-11-29 사용자 지시: 문장 박스와 바로가기 박스가 붙어 보인다 → 바로가기 위에 10px 더(격자 간격 16 + 10 = 26px · 문장 박스 그림자가 16px 을 먹는다). */}
 
         {/* 「이번 주 웰니스 컨디션」 박스는 2026-11-29 사용자 지시로 홈에서 뺐다(함수 renderWeekFlow 는 남겨 둔다 · 월간 기록은 my 탭).
             🚫 홈에 되살리지 말 것(가드). */}
         {/* 바로가기 박스 — 2026-10-15 사용자 지시: 단추를 이번 주 흐름 박스에서 떼어 따로 한 박스로(이름 「데일리헬스케어」·「라이프가이드」).
             2026-10-19 사용자 지시: 「월간 기록 보기」는 이번 주 흐름 박스 머리줄 오른쪽으로 옮기고, 이 박스엔 바로가기 둘만 위아래로(전폭).
             🚫 월간 단추를 이 박스로 되돌리지 말 것 · 바로가기 둘을 가로로 나란히 두지 말 것. */}
-        <div data-role="home-shortcuts" style={sx("margin-top:10px; display:flex; flex-direction:column; gap:8px; padding:13px 16px; border-radius:18px; background:#fff; border:1.5px solid #c7c0e8; box-shadow:0 6px 16px rgba(80,88,140,0.14)")}>
+        {/* 2026-11-29 사용자 지시: "데일리헬스케어 박스를 더 내려줘 · 상하 중심을 맞춰야" → 문장 박스 아래 남은 높이의 **가운데**에 바로가기 박스.
+            화면이 짧아 남는 높이가 없으면 최소 간격(16px)만 두고 그대로 스크롤된다. 🚫 margin-top 고정값으로 되돌리지 말 것. */}
+        <div data-role="home-shortcuts-wrap" style={sx("flex:1 0 auto; display:flex; flex-direction:column; justify-content:center")}>
+        <div data-role="home-shortcuts" style={sx("display:flex; flex-direction:column; gap:8px; padding:13px 16px; border-radius:18px; background:#fff; border:1.5px solid #c7c0e8; box-shadow:0 6px 16px rgba(80,88,140,0.14)")}>
           <div onClick={() => patch({ tab: "care" })} style={sx("cursor:pointer; text-align:center; padding:11px 8px; border-radius:12px; font-size:13.5px; font-weight:800; letter-spacing:-0.02em; white-space:nowrap; background:#d9f0ea; color:#2b7a6f; border:1.5px solid #bfe3d9; box-shadow:0 3px 10px rgba(58,163,154,0.14)")}>데일리헬스케어 바로가기 ›</div>
           <div onClick={() => patch({ tab: "healing" })} style={sx("cursor:pointer; text-align:center; padding:11px 8px; border-radius:12px; font-size:13.5px; font-weight:800; letter-spacing:-0.02em; white-space:nowrap; background:#e6e0f8; color:#5f5397; border:1.5px solid #cfc4ef; box-shadow:0 3px 10px rgba(122,107,196,0.14)")}>라이프가이드 바로가기 ›</div>
+        </div>
         </div>
 
 

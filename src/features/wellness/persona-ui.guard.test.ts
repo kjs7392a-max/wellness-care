@@ -62,7 +62,7 @@ describe("홈 — 「월간 기록 보기」는 이번 주 흐름 머리줄 오�
     const iBox = src.indexOf('data-role="home-shortcuts"');
     expect(iBox).toBeGreaterThan(src.indexOf('data-role="home-sentences"')); // 2026-11-29: 흐름 박스가 홈에서 빠져 문장 뒤에 온다
     const box = src.slice(iBox, src.indexOf("라이프가이드 바로가기 ›", iBox) + 20);
-    expect(box).toMatch(/home-shortcuts" style=\{sx\("(margin-top:\d+px; )?display:flex; flex-direction:column/);
+    expect(box).toMatch(/home-shortcuts" style=\{sx\("display:flex; flex-direction:column/);
     expect(box).toMatch(/patch\(\{ tab: "care" \}\)\} style=[^>]*>데일리헬스케어 바로가기 ›/);
     expect(box).toMatch(/patch\(\{ tab: "healing" \}\)\} style=[^>]*>라이프가이드 바로가기 ›/);
     expect(box.indexOf("데일리헬스케어")).toBeLessThan(box.indexOf("라이프가이드"));
@@ -422,8 +422,10 @@ describe("마음과 닮은 문장 — 안내 문구 없음 · 레이아웃 박�
   });
 });
 
-describe("홈 — 문장 박스와 바로가기 박스 사이 여백(2026-11-29 사용자 지시)", () => {
-  it("바로가기 박스는 margin-top 으로 격자 간격보다 더 띄운다", () => {
-    expect(src).toMatch(/data-role="home-shortcuts" style=\{sx\("margin-top:\d+px;/);
+describe("홈 — 바로가기 박스는 문장 박스 아래 남은 높이의 가운데(2026-11-29 사용자 지시)", () => {
+  it("홈은 세로 flex · 바로가기는 flex:1 감싸개 안 justify-content:center · 고정 margin-top 없음", () => {
+    expect(src).toMatch(/data-role="home-scroll" style=\{sx\("flex:1; overflow-y:auto; display:flex; flex-direction:column;/);
+    expect(src).toMatch(/data-role="home-shortcuts-wrap" style=\{sx\("flex:1 0 auto; display:flex; flex-direction:column; justify-content:center"\)\}>\s*<div data-role="home-shortcuts"/);
+    expect(src).not.toMatch(/home-shortcuts" style=\{sx\("margin-top/);
   });
 });
