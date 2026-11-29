@@ -59,9 +59,8 @@ describe("홈 — 「월간 기록 보기」는 이번 주 흐름 머리줄 오�
     expect(src).not.toContain("월간 기록 보기"); // 2026-11-19 사용자 지시로 탭 이름 변경
   });
   it("바로가기 박스 = 흐름 박스 뒤 · 세로(flex-direction:column) · 데일리헬스케어 위 · 라이프가이드 아래 · 구분선 없음", () => {
-    const iFlow = src.indexOf("{renderWeekFlow()}");
     const iBox = src.indexOf('data-role="home-shortcuts"');
-    expect(iBox).toBeGreaterThan(iFlow);
+    expect(iBox).toBeGreaterThan(src.indexOf('data-role="home-sentences"')); // 2026-11-29: 흐름 박스가 홈에서 빠져 문장 뒤에 온다
     const box = src.slice(iBox, src.indexOf("라이프가이드 바로가기 ›", iBox) + 20);
     expect(box).toMatch(/home-shortcuts" style=\{sx\("display:flex; flex-direction:column/);
     expect(box).toMatch(/patch\(\{ tab: "care" \}\)\} style=[^>]*>데일리헬스케어 바로가기 ›/);
@@ -81,7 +80,7 @@ describe("홈 — 웰컴 문장 카드 대신 「마음과 닮은 문장」(2026
     const iSent = home.indexOf('data-role="home-sentences"');
     expect(iSent).toBeGreaterThan(0);
     expect(home.slice(iSent, iSent + 120)).toMatch(/renderSentencesTab\(\)/);
-    expect(iSent).toBeLessThan(home.indexOf("{renderWeekFlow()}"));
+    expect(iSent).toBeLessThan(home.indexOf('data-role="home-shortcuts"'));
   });
 });
 
@@ -104,7 +103,7 @@ describe("페이지 분할 — 홈은 오늘의 기록까지 · 케어 · 디렉
   it("홈 = 오늘의 기록 + 주간 흐름 그래프 — 날씨·운동 제안은 없다(케어로 갔다)", () => {
     const home = fn("renderHome");
     expect(home).not.toMatch(/오늘의 기록|오늘 함께한 몸풀기/); // 2026-11-29 사용자 지시로 홈에서 전부 뺐다
-    expect(home).toMatch(/renderWeekFlow\(/);
+    expect(home).not.toMatch(/renderWeekFlow\(/); // 2026-11-29 사용자 지시: 「이번 주 웰니스 컨디션」도 홈에서 뺐다
     expect(home).not.toMatch(/buildDaySolution\(|v\.choices\.map/);
     expect(src).not.toMatch(/renderHomeMore/); // 대기 코드는 다 제자리를 찾았다
   });
