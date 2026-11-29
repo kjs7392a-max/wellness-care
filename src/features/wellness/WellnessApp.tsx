@@ -908,7 +908,7 @@ export default function WellnessApp() {
     // 라이프가이드의 「마음과 닮은 문장」을 넣는다. 문장 규칙은 renderSentencesTab(→ directing/sentences.ts) 그대로.
     // 🚫 웰컴 문장 카드·오늘의 기록을 홈에 되살리지 말 것(가드).
     return (
-      <div data-role="home-scroll" style={sx("flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:16px; padding:10px 20px 96px")}>
+      <div data-role="home-scroll" style={sx("flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:12px; padding:8px 20px 84px")}>
         {/* 헤더 */}
         <div style={sx("display:flex; align-items:center; gap:12px; padding-top:6px")}>
           <div style={sx(`width:46px; height:46px; border-radius:16px; flex:none; overflow:hidden; background:url(${IMG}/app-icon.png) center/cover; box-shadow:0 4px 12px rgba(23,185,138,0.24)`)} />
@@ -926,7 +926,9 @@ export default function WellnessApp() {
           </div>
         </div>
 
-        {/* 마음과 닮은 문장 — 옛 웰컴 문장 카드 자리(2026-11-29). 라이프가이드 페이지와 같은 함수를 쓴다. */}
+        {/* 마음과 닮은 문장 — 옛 웰컴 문장 카드 자리(2026-11-29). 라이프가이드 페이지와 같은 함수를 쓴다.
+            2026-11-29 사용자 지시 "폰에서 스크롤 없이 한눈에" → 홈 간격·아래 여백(탭 75px 위 84)·문장 카드·바로가기 박스를 줄였다.
+            기준 = 360×600 화면에서 스크롤 0. 🚫 간격을 다시 키울 때는 그 기준으로 재 볼 것. */}
         <div data-role="home-sentences">{renderSentencesTab()}</div>
 
         {/* 「이번 주 웰니스 컨디션」 박스는 2026-11-29 사용자 지시로 홈에서 뺐다(함수 renderWeekFlow 는 남겨 둔다 · 월간 기록은 my 탭).
@@ -937,9 +939,9 @@ export default function WellnessApp() {
         {/* 2026-11-29 사용자 지시: "데일리헬스케어 박스를 더 내려줘 · 상하 중심을 맞춰야" → 문장 박스 아래 남은 높이의 **가운데**에 바로가기 박스.
             화면이 짧아 남는 높이가 없으면 최소 간격(16px)만 두고 그대로 스크롤된다. 🚫 margin-top 고정값으로 되돌리지 말 것. */}
         <div data-role="home-shortcuts-wrap" style={sx("flex:1 0 auto; display:flex; flex-direction:column; justify-content:center")}>
-        <div data-role="home-shortcuts" style={sx("display:flex; flex-direction:column; gap:8px; padding:13px 16px; border-radius:18px; background:#fff; border:1.5px solid #c7c0e8; box-shadow:0 6px 16px rgba(80,88,140,0.14)")}>
-          <div onClick={() => patch({ tab: "care" })} style={sx("cursor:pointer; text-align:center; padding:11px 8px; border-radius:12px; font-size:13.5px; font-weight:800; letter-spacing:-0.02em; white-space:nowrap; background:#d9f0ea; color:#2b7a6f; border:1.5px solid #bfe3d9; box-shadow:0 3px 10px rgba(58,163,154,0.14)")}>데일리헬스케어 바로가기 ›</div>
-          <div onClick={() => patch({ tab: "healing" })} style={sx("cursor:pointer; text-align:center; padding:11px 8px; border-radius:12px; font-size:13.5px; font-weight:800; letter-spacing:-0.02em; white-space:nowrap; background:#e6e0f8; color:#5f5397; border:1.5px solid #cfc4ef; box-shadow:0 3px 10px rgba(122,107,196,0.14)")}>라이프가이드 바로가기 ›</div>
+        <div data-role="home-shortcuts" style={sx("display:flex; flex-direction:column; gap:7px; padding:10px 14px; border-radius:18px; background:#fff; border:1.5px solid #c7c0e8; box-shadow:0 6px 16px rgba(80,88,140,0.14)")}>
+          <div onClick={() => patch({ tab: "care" })} style={sx("cursor:pointer; text-align:center; padding:9px 8px; border-radius:12px; font-size:13.5px; font-weight:800; letter-spacing:-0.02em; white-space:nowrap; background:#d9f0ea; color:#2b7a6f; border:1.5px solid #bfe3d9; box-shadow:0 3px 10px rgba(58,163,154,0.14)")}>데일리헬스케어 바로가기 ›</div>
+          <div onClick={() => patch({ tab: "healing" })} style={sx("cursor:pointer; text-align:center; padding:9px 8px; border-radius:12px; font-size:13.5px; font-weight:800; letter-spacing:-0.02em; white-space:nowrap; background:#e6e0f8; color:#5f5397; border:1.5px solid #cfc4ef; box-shadow:0 3px 10px rgba(122,107,196,0.14)")}>라이프가이드 바로가기 ›</div>
         </div>
         </div>
 
@@ -1377,13 +1379,13 @@ export default function WellnessApp() {
     const input = sentenceInputFromSam(samDone(s.sam) ? s.sam : null);
     const lines = sentencesFor(input);
     return (
-      <div style={sx("display:flex; flex-direction:column; gap:12px")}>
+      <div style={sx("display:flex; flex-direction:column; gap:8px")}>
         <div style={sx("font-size:16px; font-weight:700; color:#2d5c6e; padding:0 2px")}>마음과 닮은 문장</div>
         {/* 2026-11-29 사용자 지시: 안내 문구(「오늘의 마음카드를 하면…」) 삭제 · 문장마다 보라 띠 박스였던 것 →
             **전체를 감싸는 레이아웃 박스(흰색) 안에 문장마다 카드 한 장**(한 카드 안 구분선 판은 사용자 정정으로 바꿨다). */}
-        <div data-role="sentence-card" style={sx("display:flex; flex-direction:column; gap:9px; padding:12px; border-radius:20px; background:#fff; border:1.5px solid #c7c0e8; box-shadow:0 6px 16px rgba(80,88,140,0.14)")}>
+        <div data-role="sentence-card" style={sx("display:flex; flex-direction:column; gap:6px; padding:10px; border-radius:20px; background:#fff; border:1.5px solid #c7c0e8; box-shadow:0 6px 16px rgba(80,88,140,0.14)")}>
           {lines.map((l, i) => (
-            <div key={i} data-sentence style={sx("padding:14px 15px; border-radius:14px; background:#f7f5fc; border:1px solid #e4def4; font-size:14.5px; font-style:italic; color:#3f3a5e; line-height:1.75; text-wrap:pretty")}>{l}</div>
+            <div key={i} data-sentence style={sx("padding:10px 13px; border-radius:14px; background:#f7f5fc; border:1px solid #e4def4; font-size:13.5px; font-style:italic; color:#3f3a5e; line-height:1.6; text-wrap:pretty")}>{l}</div>
           ))}
         </div>
       </div>

@@ -425,6 +425,7 @@ describe("마음과 닮은 문장 — 안내 문구 없음 · 레이아웃 박�
 describe("홈 — 바로가기 박스는 문장 박스 아래 남은 높이의 가운데(2026-11-29 사용자 지시)", () => {
   it("홈은 세로 flex · 바로가기는 flex:1 감싸개 안 justify-content:center · 고정 margin-top 없음", () => {
     expect(src).toMatch(/data-role="home-scroll" style=\{sx\("flex:1; overflow-y:auto; display:flex; flex-direction:column;/);
+    expect(src).toMatch(/data-role="home-scroll" style=\{sx\("[^"]*padding:\d+px 20px (\d+)px/); // 아래 여백은 탭(75px) 위
     expect(src).toMatch(/data-role="home-shortcuts-wrap" style=\{sx\("flex:1 0 auto; display:flex; flex-direction:column; justify-content:center"\)\}>\s*<div data-role="home-shortcuts"/);
     expect(src).not.toMatch(/home-shortcuts" style=\{sx\("margin-top/);
   });
