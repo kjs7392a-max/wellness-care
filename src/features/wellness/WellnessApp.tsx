@@ -928,13 +928,14 @@ export default function WellnessApp() {
 
         {/* 마음과 닮은 문장 — 옛 웰컴 문장 카드 자리(2026-11-29). 라이프가이드 페이지와 같은 함수를 쓴다. */}
         <div data-role="home-sentences">{renderSentencesTab()}</div>
+        {/* 2026-11-29 사용자 지시: 문장 박스와 바로가기 박스가 붙어 보인다 → 바로가기 위에 10px 더(격자 간격 16 + 10 = 26px · 문장 박스 그림자가 16px 을 먹는다). */}
 
         {/* 「이번 주 웰니스 컨디션」 박스는 2026-11-29 사용자 지시로 홈에서 뺐다(함수 renderWeekFlow 는 남겨 둔다 · 월간 기록은 my 탭).
             🚫 홈에 되살리지 말 것(가드). */}
         {/* 바로가기 박스 — 2026-10-15 사용자 지시: 단추를 이번 주 흐름 박스에서 떼어 따로 한 박스로(이름 「데일리헬스케어」·「라이프가이드」).
             2026-10-19 사용자 지시: 「월간 기록 보기」는 이번 주 흐름 박스 머리줄 오른쪽으로 옮기고, 이 박스엔 바로가기 둘만 위아래로(전폭).
             🚫 월간 단추를 이 박스로 되돌리지 말 것 · 바로가기 둘을 가로로 나란히 두지 말 것. */}
-        <div data-role="home-shortcuts" style={sx("display:flex; flex-direction:column; gap:8px; padding:13px 16px; border-radius:18px; background:#fff; border:1.5px solid #c7c0e8; box-shadow:0 6px 16px rgba(80,88,140,0.14)")}>
+        <div data-role="home-shortcuts" style={sx("margin-top:10px; display:flex; flex-direction:column; gap:8px; padding:13px 16px; border-radius:18px; background:#fff; border:1.5px solid #c7c0e8; box-shadow:0 6px 16px rgba(80,88,140,0.14)")}>
           <div onClick={() => patch({ tab: "care" })} style={sx("cursor:pointer; text-align:center; padding:11px 8px; border-radius:12px; font-size:13.5px; font-weight:800; letter-spacing:-0.02em; white-space:nowrap; background:#d9f0ea; color:#2b7a6f; border:1.5px solid #bfe3d9; box-shadow:0 3px 10px rgba(58,163,154,0.14)")}>데일리헬스케어 바로가기 ›</div>
           <div onClick={() => patch({ tab: "healing" })} style={sx("cursor:pointer; text-align:center; padding:11px 8px; border-radius:12px; font-size:13.5px; font-weight:800; letter-spacing:-0.02em; white-space:nowrap; background:#e6e0f8; color:#5f5397; border:1.5px solid #cfc4ef; box-shadow:0 3px 10px rgba(122,107,196,0.14)")}>라이프가이드 바로가기 ›</div>
         </div>
@@ -1375,10 +1376,11 @@ export default function WellnessApp() {
     return (
       <div style={sx("display:flex; flex-direction:column; gap:12px")}>
         <div style={sx("font-size:16px; font-weight:700; color:#2d5c6e; padding:0 2px")}>마음과 닮은 문장</div>
-        {/* 2026-11-29 사용자 지시: 안내 문구(「오늘의 마음카드를 하면…」) 삭제 · 문장마다 따로 있던 보라 박스 → **한 카드 안에 구분선**으로 세 문장. */}
-        <div data-role="sentence-card" style={sx("display:flex; flex-direction:column; padding:4px 18px; border-radius:20px; background:#fff; border:1.5px solid #c7c0e8; box-shadow:0 6px 16px rgba(80,88,140,0.14)")}>
+        {/* 2026-11-29 사용자 지시: 안내 문구(「오늘의 마음카드를 하면…」) 삭제 · 문장마다 보라 띠 박스였던 것 →
+            **전체를 감싸는 레이아웃 박스(흰색) 안에 문장마다 카드 한 장**(한 카드 안 구분선 판은 사용자 정정으로 바꿨다). */}
+        <div data-role="sentence-card" style={sx("display:flex; flex-direction:column; gap:9px; padding:12px; border-radius:20px; background:#fff; border:1.5px solid #c7c0e8; box-shadow:0 6px 16px rgba(80,88,140,0.14)")}>
           {lines.map((l, i) => (
-            <div key={i} data-sentence style={{ ...sx("padding:14px 0; font-size:14.5px; font-style:italic; color:#3f3a5e; line-height:1.75; text-wrap:pretty"), borderTop: i === 0 ? "none" : "1px solid #e4def4" }}>{l}</div>
+            <div key={i} data-sentence style={sx("padding:14px 15px; border-radius:14px; background:#f7f5fc; border:1px solid #e4def4; font-size:14.5px; font-style:italic; color:#3f3a5e; line-height:1.75; text-wrap:pretty")}>{l}</div>
           ))}
         </div>
       </div>
