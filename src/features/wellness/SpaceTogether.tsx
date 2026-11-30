@@ -11,7 +11,8 @@ import { bubbleBox, bubbleMs, bubbleShift, bubbleText, doorPoint, stackBubbles, 
 import { CHAT_NOTICE, checkNickname, checkOutgoing, createRateLimiter, displayName, MAX_MESSAGE, NICK_MAX, NICK_MIN, NICK_PROBLEM_TEXT, REPORT_REASONS, type ChatMessage, type Presence, type ReportReason } from "./space-together";
 import { fetchProfiles, joinRoom, saveMyProfile, type RoomSession, type RoomStatus, type SpaceProfile, type SpaceWho } from "./space-realtime";
 import { RISK_REPLY } from "./risk";
-import type { SpaceId } from "./space";
+import { spaceRoom, type SpaceId } from "./space";
+import type { ActorIn, ScreenBox, Stage3D } from "./space-3d";
 
 // ---- 내 이름·캐릭터(2026-11-20 "계속 고유 캐릭터와 아이디를") — 진짜는 서버(space_profiles) · 기기엔 빨리 보여 줄 사본만 ----
 // 계정 = 기기에 아이디별로 · 둘러보기 = 그 기기(브라우저)에 하나. 🚫 메시지는 저장하지 않는다(이 사본만 쓴다).
@@ -343,7 +344,7 @@ export function TogetherLayer({ who, room, profile, onProfile, rect }: { who: Sp
   return (
     <>
       {avatar && status === "live" && rect.width > 0 && (
-        <SpaceScene layout={layout} rect={rect} me={me} myJoin={myJoin}
+        <SpaceScene room={room} layout={layout} rect={rect} me={me} myJoin={myJoin}
           people={scenePeople} seats={seats} bubbles={bubbles}
           choices={choosing ? freeSeats : null} onChoose={chooseSeat} label={label}
           onPersonTap={openPeer} />
@@ -467,6 +468,7 @@ interface Actor {
   leaving: boolean;
 }
 
+const toIn = (a: Actor): ActorIn => ({ uid: a.uid, avatar: a.avatar, pos: a.pos, walking: a.walking, seat: a.seat, clip: a.clip });
 /** 걷기 빠르기 곡선(2026-11-20 "자연스럽게") — 출발은 천천히, 멈출 땐 천천히. 이어지는 쪽 끝은 기울기 1(직선 구간과 매끄럽게). */
 const EASE_START = "cubic-bezier(.45,0,.75,.75)";
 const EASE_STOP = "cubic-bezier(.25,.25,.55,1)";
@@ -487,8 +489,8 @@ const reducedMotion = () => { try { return window.matchMedia("(prefers-reduced-m
  *   같은 자리를 동시에 고르면 먼저 온 사람이 앉고, 밀린 사람은 통로를 거쳐 다른 빈자리로 걸어간다.
  * - 다른 사람을 누르면 대화 시트(1:1·차단·신고).
  */
-function SpaceScene({ layout, rect, me, myJoin, people, seats, bubbles, choices, onChoose, label, onPersonTap }: {
-  layout: RoomLayout; rect: Rect; me: string; myJoin: number;
+function SpaceScene({ room, layout, rect, me, myJoin, people, seats, bubbles, choices, onChoose, label, onPersonTap }: {
+  room: SpaceId; layout: RoomLayout; rect: Rect; me: string; myJoin: number;
   people: Presence[]; seats: Map<string, number | null>; bubbles: Record<string, Bubble>;
   /** 들어와서 자리를 고르는 동안만 — 빈자리 번호들(원으로 보인다) · 그 밖엔 null */
   choices: number[] | null; onChoose: (i: number) => void;
@@ -628,9 +630,50 @@ function SpaceScene({ layout, rect, me, myJoin, people, seats, bubbles, choices,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [people, seats, me, myJoin, layout, still]);
 
+  // ---- 3D 사람(2026-11-30 · space-3d) — 영상 위 캔버스 하나에 모두 그린다. 누를 자리·이름표·말풍선은 아래 상자들이 머리를 따라간다 ----
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const stageRef = useRef<Stage3D | null>(null);
+  const actorEls = useRef(new Map<string, HTMLDivElement>());
+  const boxesRef = useRef<ReadonlyMap<string, ScreenBox>>(new Map());
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    let stage: Stage3D | null = null, gone = false;
+    // three.js 는 이 장면에서만 쓰니 들어올 때 따로 받는다(앱 첫 화면을 무겁게 하지 않게)
+    void import("./space-3d").then(({ createStage }) => {
+      if (gone) return;
+      stage = createStage(canvas, room, layout, { still, poster: spaceRoom(room).poster });
+      stage.resize(rectRef.current.width, rectRef.current.height);
+      stage.onFrame((boxes) => {
+        boxesRef.current = boxes;
+        const r = rectRef.current;
+        for (const [uid, el] of actorEls.current) {
+          const b = boxes.get(uid);
+          if (!b) { el.style.visibility = "hidden"; continue; }
+          // 누를 자리 = 머리부터 발밑까지 · 폭은 키의 0.45
+          const h = Math.max(8, b.bottom - b.top), w = Math.max(24, h * 0.45);
+          el.style.visibility = "visible";
+          el.style.transform = `translate(${Math.round(r.left + b.x - w / 2)}px, ${Math.round(r.top + b.top)}px)`;
+          el.style.width = `${Math.round(w)}px`; el.style.height = `${Math.round(h)}px`;
+          el.style.zIndex = String(Math.round(r.top + b.bottom));
+        }
+      });
+      stageRef.current = stage;
+      stage.sync(Object.values(actorsRef.current).map(toIn));
+    });
+    return () => { gone = true; stage?.dispose(); stageRef.current = null; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [room, layout, still]);
+  useEffect(() => { stageRef.current?.resize(rect.width, rect.height); }, [rect.width, rect.height]);
+  // 그릴 때마다 사람들의 지금 상태를 3D 에 넘긴다(바뀐 것만 그쪽이 골라 쓴다)
+  useEffect(() => { stageRef.current?.sync(Object.values(actorsRef.current).map(toIn)); });
+
   return (
     <div ref={boxRef} data-space-scene style={sx("position:absolute; inset:0; z-index:2; pointer-events:none; overflow:hidden")}>
       <style>{`@keyframes wcBreath{0%,100%{transform:scale(1)}50%{transform:scale(1.015)}}@keyframes wcSeat{0%,100%{opacity:.75}50%{opacity:1}}@keyframes wcPop{from{opacity:0;scale:.85}}@media (prefers-reduced-motion:reduce){[data-space-actor] *,[data-space-seat]{animation:none!important}}`}</style>
+      {/* 3D 사람 — 영상과 같은 자리·크기 · 영상과 섞이게 살짝 흐리고 채도·대비를 낮춘다(영상은 압축으로 조금 뭉개져 있다) */}
+      <canvas ref={canvasRef} data-space-3d aria-hidden
+        style={{ ...sx("position:absolute; display:block; pointer-events:none; filter:blur(.35px) saturate(.86) contrast(.94) brightness(.97)"), left: rect.left, top: rect.top, width: rect.width, height: rect.height }} />
       {/* 들어와서 자리 고르기 — 빈자리 원(이때만 보인다) · 누르면 그리로 걸어 들어가 앉는다 */}
       {choices && choices.length > 0 && (
         <>
@@ -653,51 +696,34 @@ function SpaceScene({ layout, rect, me, myJoin, people, seats, bubbles, choices,
       )}
       {(() => {
         const actors = Object.values(actorsRef.current);
-        /** 한 사람의 그림 상자 — 자세·화면 위치·크기·머리 위 빈칸 */
-        const boxOf = (a: Actor) => {
-          // 걷기 · 앉으면 방석·좌복은 책상다리, 교회·성당 장의자는 윗몸만(등받이에 가림)
-          const pose: FigurePose = a.walking ? (a.ms > 0 ? "walk" : "stand") : layout.sitOn === "pew" ? "pew" : "sit";
-          const pt = screenOf(a.pos);
-          const base = figureHeight(rect, a.pos.s);
-          const h = Math.round((base * FIGURE_VIEW[pose].h) / FIGURE_VIEW.sit.h);
-          const w = Math.round((base * FIGURE_VIEW.sit.w) / FIGURE_VIEW.sit.h);
-          // 이름은 머리 바로 위(그림 위쪽 빈칸만큼 내림) · 말풍선은 그 위
-          const headGap = Math.round(h * (pose === "walk" || pose === "stand" ? 0.12 : pose === "pew" ? 0.17 : 0.14));
-          return { pose, pt, base, h, w, headGap };
-        };
         // 말풍선 — 화면 끝에서 안쪽으로 밀고(shift), 옆사람 것과 겹치면 나중 것을 위로(lift) · 2026-11-22
+        // 자리는 3D 가 마지막으로 알려 준 머리 위치(아직 모르면 가는 곳의 화면 점)
         const spots: (BubbleSpot & { seq: number })[] = [];
         const shiftOf: Record<string, number> = {};
         for (const a of actors) {
           const b = bubbles[a.uid];
           if (!b || a.leaving) continue;
-          const { pt, h, headGap } = boxOf(a);
-          shiftOf[a.uid] = bubbleShift(pt.x, b.text, boxW);
+          const bx = boxesRef.current.get(a.uid);
+          const x = bx ? bx.x + rect.left : screenOf(a.pos).x, top = bx ? bx.top + rect.top : screenOf(a.pos).y;
+          shiftOf[a.uid] = bubbleShift(x, b.text, boxW);
           const sz = bubbleBox(b.text);
-          spots.push({ key: a.uid, x: pt.x + shiftOf[a.uid], y: pt.y - h + headGap - 17, w: sz.w, h: sz.h + 6, seq: b.seq });
+          spots.push({ key: a.uid, x: x + shiftOf[a.uid], y: top - 17, w: sz.w, h: sz.h + 6, seq: b.seq });
         }
         const lifts = stackBubbles(spots.sort((p, q) => p.seq - q.seq));
         return actors.map((a) => {
-        const { pose, pt, h, w, headGap } = boxOf(a);
-        // 앉으면 방에 맞게(불당·교회·성당 = 앞을 봄 → 뒷모습 · 명상룸 = 마주 봄 → 옆모습), 걸을 땐 가는 쪽
-        const heading = a.walking ? a.head : seatHeading(layout, a.seat);
-        const t = a.ms > 0 ? `${a.ms}ms ${a.ease}` : "0s";
-        // 장의자 줄 안에선 sink 만큼(발~정강이) 잘라 등받이에 가린 것처럼
-        const cut = a.clip ? ((a.pos.sink ?? 0) * FIGURE_VIEW.sit.h) / FIGURE_VIEW[pose].h : 0;
+        // 그림은 3D(space-3d) — 이 상자는 누를 자리 · 이름표 · 말풍선만. 자리·크기는 3D 가 매 프레임 정한다(onFrame → place).
+        const headGap = 0;
         const mine = a.uid === me;
         const bubble = bubbles[a.uid];
         const shift = shiftOf[a.uid] ?? 0;
         const lift = lifts[a.uid] ?? 0;
-        // 발밑 그림자 — 캐릭터 크기에 맞춰(실사 크기라 커졌다)
-        const shadowH = Math.max(6, Math.round(w * 0.07));
         return (
-          <div key={a.uid} data-space-actor={mine ? "me" : "other"} data-space-walking={a.walking ? "1" : "0"}
+          <div key={a.uid} ref={(el) => { if (el) actorEls.current.set(a.uid, el); else actorEls.current.delete(a.uid); }}
+            data-space-actor={mine ? "me" : "other"} data-space-walking={a.walking ? "1" : "0"}
             onClick={mine || a.leaving ? undefined : () => onPersonTap(a.uid)}
             role={mine ? undefined : "button"} aria-label={mine ? undefined : `${label(a.uid, a.avatar)} 님 메뉴`}
             style={{
-              ...sx("position:absolute"),
-              left: pt.x - w / 2, top: pt.y - h, width: w, height: h, zIndex: Math.round(pt.y),
-              transition: `left ${t}, top ${t}, width ${t}, height ${t}`,
+              ...sx("position:absolute; left:0; top:0; visibility:hidden"),
               pointerEvents: mine || a.leaving ? "none" : "auto", cursor: mine ? "default" : "pointer",
             }}>
             {bubble && !a.leaving && (
@@ -708,14 +734,6 @@ function SpaceScene({ layout, rect, me, myJoin, people, seats, bubbles, choices,
                 {lift === 0 && <span aria-hidden style={{ ...sx("position:absolute; bottom:-4px; width:9px; height:9px; transform:translateX(-50%) rotate(45deg)"), left: `calc(50% - ${shift}px)`, background: mine ? "rgba(236,231,252,0.97)" : "rgba(255,255,255,0.95)" }} />}
               </div>
             )}
-            {!a.clip && pose !== "pew" && <div style={{ ...sx("position:absolute; left:15%; right:15%; border-radius:50%; background:radial-gradient(closest-side, rgba(0,0,0,0.38), rgba(0,0,0,0))"), height: shadowH, bottom: -Math.round(shadowH / 2) }} />}
-            <div data-space-clip style={{ ...sx("position:absolute; left:0; right:0; top:0; overflow:hidden"), height: `${(1 - cut) * 100}%` }}>
-              <div style={{ ...sx("position:absolute; left:0; right:0; top:0"), height: `${100 / (1 - cut)}%`, animation: a.walking ? undefined : "wcBreath 4.5s ease-in-out infinite", transformOrigin: "50% 100%" }}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={figureSrc(a.avatar, pose, heading.face)} alt="" draggable={false} data-space-facing={heading.face + (heading.flip ? "-left" : "")}
-                  style={{ ...sx("display:block; width:100%; height:100%"), transform: heading.flip ? "scaleX(-1)" : undefined, filter: mine ? "drop-shadow(0 0 3px rgba(201,189,245,0.95))" : "drop-shadow(0 1px 2px rgba(0,0,0,0.35))" }} />
-              </div>
-            </div>
             <div data-space-name style={{ ...sx("position:absolute; left:50%; transform:translateX(-50%); padding:1px 6px; border-radius:999px; font-size:9.5px; font-weight:700; line-height:1.25; white-space:nowrap; color:#fff"), bottom: `calc(100% - ${headGap}px + 1px)`, background: mine ? "rgba(122,107,196,0.92)" : "rgba(14,22,30,0.55)" }}>
               {label(a.uid, a.avatar)}
             </div>

@@ -96,8 +96,9 @@ describe("함께 머무는 사람 — 장면 속 움직임(2026-11-20)", () => {
     expect(scene).toMatch(/walkMs\(from, to, \(walkH\(cur\.pos\.s\) \+ walkH\(w\.to\.s\)\) \/ 2\)/);
     // 천천히 출발 · 천천히 멈춤 · 일어서서/도착해서 잠깐 서 있기
     expect(scene).toMatch(/const ease = first && last \? EASE_BOTH : first \? EASE_START : last \? EASE_STOP : "linear"/);
-    expect(scene).toMatch(/const t = a\.ms > 0 \? `\$\{a\.ms\}ms \$\{a\.ease\}` : "0s"/);
-    expect(scene).toMatch(/a\.walking \? \(a\.ms > 0 \? "walk" : "stand"\)/);
+    // 2026-11-30 3D — 그림은 space-3d 가 걷고 앉는다. 장면은 상태만 넘기고(sync) 이름표·말풍선은 3D 가 알려 준 머리를 따른다
+    expect(scene).toMatch(/stageRef\.current\?\.sync\(Object\.values\(actorsRef\.current\)\.map\(toIn\)\)/);
+    expect(scene).toMatch(/el\.style\.transform = `translate\(/);
     expect(scene).not.toMatch(/wcBob/); // 몸 오르내림은 그림 속 걸음과 같은 박자(space-avatars walkStyle)
   });
   it("움직임 줄이기 설정을 따른다", () => {
@@ -132,11 +133,11 @@ describe("함께 머무는 사람 — 장면 속 움직임(2026-11-20)", () => {
 
 describe("함께 머무는 사람 — 방향·이름표(2026-11-20)", () => {
   const scene = ui.slice(ui.indexOf("function SpaceScene"), ui.indexOf("function Notice"));
-  it("앉으면 방에 맞는 방향, 걸을 땐 가는 쪽 · 왼쪽은 좌우 뒤집기", () => {
-    expect(scene).toMatch(/const heading = a\.walking \? a\.head : seatHeading\(layout, a\.seat\)/);
-    expect(scene).toMatch(/figureSrc\(a\.avatar, pose, heading\.face\)/);
-    expect(scene).toMatch(/transform: heading\.flip \? "scaleX\(-1\)" : undefined/);
+  it("걸을 땐 가는 쪽(장면 상태) · 그림은 3D 만(2D 그림으로 대신하지 않는다 — 2026-11-30 사용자 확정)", () => {
     expect(scene).toMatch(/head: ms > 0 \? walkHeading\(from, to\) : cur\.head/); // 구간마다 가는 쪽
+    expect(scene).not.toMatch(/figureSrc\(/);
+    expect(scene).toMatch(/<canvas ref=\{canvasRef\} data-space-3d/);
+    expect(scene).toMatch(/import\("\.\/space-3d"\)/); // three.js 는 장면에 들어올 때만 받는다
   });
   it("이름표는 머리 위, 말풍선은 그 위", () => {
     const name = scene.slice(scene.indexOf("data-space-name"), scene.indexOf("data-space-name") + 400);
@@ -147,10 +148,11 @@ describe("함께 머무는 사람 — 방향·이름표(2026-11-20)", () => {
 });
 
 describe("함께 머무는 사람 — 교회·성당 장의자(2026-11-20)", () => {
-  it("앉으면 방의 sitOn 대로(pew 면 윗몸만) · 장의자·줄 안에선 바닥 그림자 없음 · 줄 안을 걸을 땐 아랫몸을 자른다", () => {
-    expect(ui).toMatch(/const pose: FigurePose = a\.walking \? \(a\.ms > 0 \? "walk" : "stand"\) : layout\.sitOn === "pew" \? "pew" : "sit"/);
-    expect(ui).toMatch(/\{!a\.clip && pose !== "pew" && <div style=\{\{ \.\.\.sx\("position:absolute; left:15%; right:15%;[^"]*"\), height: shadowH/);
-    expect(ui).toMatch(/const cut = a\.clip \? \(\(a\.pos\.sink \?\? 0\) \* FIGURE_VIEW\.sit\.h\) \/ FIGURE_VIEW\[pose\]\.h : 0/);
+  it("장의자 줄 안·앉은 자리는 등받이 윗선 아래를 3D 가 잘라 가린다(clip 을 넘긴다)", () => {
+    expect(ui).toMatch(/const toIn = \(a: Actor\): ActorIn => \(\{ uid: a\.uid, avatar: a\.avatar, pos: a\.pos, walking: a\.walking, seat: a\.seat, clip: a\.clip \}\)/);
+    const s3 = readFileSync(join(__dirname, "space-3d.ts"), "utf8");
+    expect(s3).toMatch(/clipY: a\.clip \? a\.pos\.y : null/);
+    expect(s3).toMatch(/lineClip\(s\.y, this\.plane\)/);
   });
 });
 

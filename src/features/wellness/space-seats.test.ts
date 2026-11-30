@@ -44,10 +44,16 @@ describe("공간마다 자리", () => {
   it("명상룸·불당 — 책상다리 다리 폭이 방석·좌복 폭과 비슷하다(실측 폭 ±20% · 명상룸 옆모습 54/126 · 불당 뒷모습 74/126)", () => {
     const vw = (s: number, legs: number) => (s * legs / 126) * (16 / 9); // 상자 높이 → 다리 폭(영상 폭 비율, 9:16 영상)
     const near = (got: number, want: number) => { expect(got / want).toBeGreaterThan(0.8); expect(got / want).toBeLessThan(1.2); };
-    near(vw(ROOM_LAYOUT.meditation.seats[0].s, 54), 0.225); // 왼쪽 가운데 방석 폭 .225
+    near(vw(ROOM_LAYOUT.meditation.seats[2].s, 54), 0.225); // 왼쪽 가운데 방석 폭 .225
     near(vw(ROOM_LAYOUT.meditation.seats[5].s, 54), 0.222); // 오른쪽 가운데 .222
     near(vw(ROOM_LAYOUT.temple.seats[0].s, 74), 0.2); // 앞줄 좌복 .20
     near(vw(ROOM_LAYOUT.temple.seats[4].s, 74), 0.145); // 둘째 줄 .145
+  });
+  it("명상룸은 먼 방석부터 앉는다(2026-11-30 — 사람이 작게 보이게) · 영상 속 여성을 가리는 자리는 맨 마지막", () => {
+    const ss = ROOM_LAYOUT.meditation.seats.map((x) => x.s);
+    expect(ss.slice(0, 3)).toEqual([...ss.slice(0, 3)].sort((p, q) => p - q));
+    expect(Math.max(...ss.slice(0, 3))).toBeLessThan(Math.min(0.33, 0.35));
+    expect(ROOM_LAYOUT.meditation.seats[5]).toEqual({ x: 0.785, y: 0.628, s: 0.27 });
   });
   it("🚫 명상룸 자리는 자막 상자(y .773~)를 가리지 않는다 · 영상 속 인물(x .7~.82, y .45~.58) 자리도 비운다", () => {
     for (const s of ROOM_LAYOUT.meditation.seats) {
