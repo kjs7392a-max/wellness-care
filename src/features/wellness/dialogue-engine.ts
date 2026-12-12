@@ -1,5 +1,5 @@
 import type { Turn } from "./chat-store";
-import { parseObservation, selectPlan, type Observation, type Plan, hasQuestion } from "./dialogue-state";
+import { parseObservation, selectPlan, type Observation, type Plan, type PlanOptions, hasQuestion } from "./dialogue-state";
 import { OBSERVER_PROMPT, writerPrompt } from "./dialogue-prompts";
 
 import { REPLY_MAX_CHARS, normalizeReply } from "./short-reply";
@@ -43,7 +43,7 @@ export function replyIssues(draft: Draft, plan: Plan, turns: Turn[]): string[] {
 }
 
 /** Stateless: reconstruct from bounded messages for this request; do not persist or return observations to the UI. */
-export async function runDialogue(transport: DialogueTransport, turns: Turn[], character: unknown, month: number): Promise<DialogueResult> {
+export async function runDialogue(transport: DialogueTransport, turns: Turn[], character: unknown, month: number, opts: PlanOptions = {}): Promise<DialogueResult> {
   let observation: Observation | undefined;
   let observationIssue = "invalid-observation";
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -59,9 +59,9 @@ export async function runDialogue(transport: DialogueTransport, turns: Turn[], c
     console.warn("[dialogue] observation rejected", observationIssue);
     throw new Error("observation-validation-failed");
   }
-  const plan = selectPlan(observation, turns);
+  const plan = selectPlan(observation, turns, opts);
   if (plan.action === "safety_support") return { risk: true, plan, observation };
-  const base = writerPrompt(character, month, observation, plan);
+  const base = writerPrompt(character, month, observation, plan, opts);
   let issues: string[] = [];
   const repairedIssues: string[] = [];
   for (let attempt = 0; attempt < 2; attempt++) {

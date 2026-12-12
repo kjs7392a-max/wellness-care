@@ -15,6 +15,7 @@ import {
   BACKGROUNDS, CLOSING_LINE, HAIR_SWATCHES, REVISIT_WALK, SIT_LINE, TOP_SWATCHES, TUTORIAL, nearLine,
   afterChoose, canGo, characterOf, counselorChoices, greeting, lineMs, nameOf,
   type BackgroundId, type LookColors, type Swatch, type WalkPhase,
+  LISTEN_HINT, LISTEN_NOD_MS, LISTEN_PAUSE_MS, backchannel, joinPending,
 } from "./walk-flow";
 import { createWalkStage, type WalkHeads, type WalkStage } from "./walk-stage";
 import { pickCounselorVoice } from "./walk-voice";
@@ -103,12 +104,19 @@ export default function WalkProto() {
   const [coLine, setCoLine] = useState<string | null>(null);
   const [meLine, setMeLine] = useState<string | null>(null);
   const [typing, setTyping] = useState(false);
+  const typingRef = useRef(false); typingRef.current = typing;
+  // 듣는 쪽 상담 — 말이 끝나도 잠시 기다렸다가 모인 말을 한 번에(walk-flow LISTEN_*)
+  const pendingRef = useRef<string[]>([]);
+  const flushTimer = useRef<number | null>(null);
+  const bcCount = useRef(0);
+  const [waitingMore, setWaitingMore] = useState(false);
   const [risk, setRisk] = useState(false);
   const [metDone, setMetDone] = useState(false);
   const [flash, setFlash] = useState(false);
   const [confirmExit, setConfirmExit] = useState(false);
   const [sound, setSound] = useState(true);
   const [text, setText] = useState("");
+  const textRef = useRef(text); textRef.current = text;
   /** 이 주소(프리뷰)에 AI 연결 키가 없어 서버가 fallback 을 돌려줌 — 숨기지 않고 알린다 */
   const [noAi, setNoAi] = useState(false);
   const history = useRef<Turn[]>([]);
@@ -208,6 +216,7 @@ export default function WalkProto() {
   const backToDoor = (finished: boolean) => {
     recRef.current?.abort(); recRef.current = null; setListening(false); setMicNote(null);
     clearQueue(); setCoLine(null); setMeLine(null); setRisk(false); setTyping(false); setMetDone(false); setBg(null);
+    pendingRef.current = []; if (flushTimer.current) window.clearTimeout(flushTimer.current); flushTimer.current = null; setWaitingMore(false);
     window.speechSynthesis?.cancel();
     wind(false);
     stageRef.current?.toDoor();
@@ -272,7 +281,7 @@ export default function WalkProto() {
   const [listening, setListening] = useState(false);
   const [micNote, setMicNote] = useState<string | null>(null);
   const listen = () => {
-    if (!RecCtor || typing || phaseRef.current !== "talk") return;
+    if (!RecCtor || phaseRef.current !== "talk") return;
     if (recRef.current) { recRef.current.stop(); return; } // 한 번 더 누르면 멈추고 보낸다
     window.speechSynthesis?.cancel(); // 상담사 목소리를 듣고 받아 적지 않게
     const rec = new RecCtor();
@@ -303,26 +312,47 @@ export default function WalkProto() {
 
   const send = () => {
     const t = text.trim();
-    if (!t || typing || phaseRef.current !== "talk") return;
+    if (!t || phaseRef.current !== "talk") return;
     setText(""); void sendText(t);
   };
+  const clearFlush = () => { if (flushTimer.current) window.clearTimeout(flushTimer.current); flushTimer.current = null; };
+  const armFlush = (ms: number) => { clearFlush(); flushTimer.current = window.setTimeout(tryFlush, ms); };
+  /** 말이 멈췄으면 모인 말을 보낸다 — 아직 쓰는 중·말하는 중·답을 기다리는 중이면 조금 더 기다린다 */
+  const tryFlush = () => {
+    flushTimer.current = null;
+    if (phaseRef.current !== "talk") return;
+    if (typingRef.current || recRef.current || textRef.current.trim()) { armFlush(1500); return; }
+    const msg = joinPending(pendingRef.current);
+    pendingRef.current = []; setWaitingMore(false);
+    if (msg) void ask(msg);
+  };
+  /** 한 마디 들었을 때 — 위험한 말은 바로 안내, 그 밖엔 끄덕이며 더 기다린다 */
   const sendText = async (t: string): Promise<boolean> => {
-    if (!t || typing || phaseRef.current !== "talk") return false;
-    setMeLine(t); setRisk(false);
+    if (!t || phaseRef.current !== "talk") return false;
+    setRisk(false);
     if (riskLevel(t) === 2) {
-      // 위험한 표현 — 서버에 보내지 않고 바로 안내(「오늘, 어떤 하루였나요?」와 같은 문구)
-      setTyping(true);
+      // 위험한 표현 — 기다리지 않고, 서버에 보내지 않고 바로 안내(「오늘, 어떤 하루였나요?」와 같은 문구)
+      pendingRef.current = []; clearFlush(); setWaitingMore(false);
+      setMeLine(t); setTyping(true);
       window.setTimeout(() => { setTyping(false); setMeLine(null); say(RISK_REPLY[0]); setRisk(true); }, 700);
       return true;
     }
-    setTyping(true); setCoLine(null);
+    pendingRef.current.push(t);
+    setMeLine(pendingRef.current.join(" "));
     stageRef.current?.nod("counselor"); // 들었다는 끄덕임
+    if (!typingRef.current) { window.speechSynthesis?.cancel(); clearQueue(); setCoLine(backchannel(bcCount.current++)); } // 소리 없는 맞장구
+    setWaitingMore(true);
+    armFlush(LISTEN_PAUSE_MS);
+    return true;
+  };
+  const ask = async (t: string) => {
+    setTyping(true); typingRef.current = true; setCoLine(null); setMeLine(t);
     let reply = REPLY_UNAVAILABLE, isRisk = false;
     try {
       const r = await fetch("/api/wellness/chat", {
         method: "POST", headers: { "content-type": "application/json" },
-        // speed "mixed" = 관찰은 빠른 모델 · 답은 지금 모델(프리뷰 실측 7~10초 → 3초 안팎 · 운영 라우트는 이 값을 무시)
-        body: JSON.stringify({ message: t, history: history.current.slice(-HISTORY_LIMIT), character: characterOf(counselorRef.current ?? "noeul"), speed: "mixed" }),
+        // mode "listen" = 듣는 쪽 상담(질문은 드물게 · 짧게 받아 주기)
+        body: JSON.stringify({ message: t, history: history.current.slice(-HISTORY_LIMIT), character: characterOf(counselorRef.current ?? "noeul"), mode: "listen" }),
       });
       const j = (await r.json().catch(() => ({}))) as { reply?: unknown; risk?: boolean; fallback?: boolean };
       if (j.fallback) setNoAi(true);
@@ -332,11 +362,21 @@ export default function WalkProto() {
         history.current.push({ role: "me", text: t }, { role: "bot", text: reply });
       }
     } catch { /* 연결 안 됨 — 기본 문구 */ }
-    if (phaseRef.current !== "talk") return true;
-    setTyping(false); setMeLine(null);
-    if (isRisk) { say(RISK_REPLY[0]); setRisk(true); } else say(reply);
-    return true;
+    typingRef.current = false; setTyping(false);
+    if (phaseRef.current !== "talk") return;
+    // 답을 기다리는 사이에 더 말했으면 그 말은 남겨 두고 이어서 듣는다
+    setMeLine(pendingRef.current.length ? pendingRef.current.join(" ") : null);
+    if (isRisk) { pendingRef.current = []; clearFlush(); setWaitingMore(false); say(RISK_REPLY[0]); setRisk(true); return; }
+    say(reply);
+    if (pendingRef.current.length) armFlush(Math.max(LISTEN_PAUSE_MS, lineMs(reply)));
   };
+  // 쓰는 중·말하는 중·기다리는 중엔 상담사가 가만히 끄덕인다
+  useEffect(() => {
+    if (phase !== "talk" || !(text.trim() || listening || waitingMore)) return;
+    const id = window.setInterval(() => stageRef.current?.nod("counselor"), LISTEN_NOD_MS);
+    return () => window.clearInterval(id);
+  }, [phase, text, listening, waitingMore]);
+  useEffect(() => () => clearFlush(), []);
 
   const finish = async () => {
     if (!go("closing")) return;
@@ -474,6 +514,11 @@ export default function WalkProto() {
               이 시험판 주소에는 AI 답 연결이 아직 없어 답이 오지 않아요. 흐름과 화면만 봐 주세요.
             </div>
           )}
+          {waitingMore && !listening && !micNote && (
+            <div role="status" style={sx("padding:8px 12px; border-radius:12px; background:rgba(255,255,255,0.92); border:1px solid #d5e0d8; font-size:12px; color:#4d6a5a; line-height:1.5")}>
+              {LISTEN_HINT(nameOf(counselor ?? "noeul"))}
+            </div>
+          )}
           {(listening || micNote) && (
             <div role="status" style={sx("padding:8px 12px; border-radius:12px; background:rgba(255,255,255,0.92); border:1px solid #d5e0d8; font-size:12px; color:#4d6a5a; line-height:1.5")}>
               {listening ? "듣고 있어요 · 말을 마치면 잠시 뒤 저절로 보내요(브라우저 음성 인식)" : micNote}
@@ -481,17 +526,17 @@ export default function WalkProto() {
           )}
           <div style={sx("display:flex; gap:8px; align-items:center")}>
             {RecCtor && (
-              <button type="button" onClick={listen} disabled={typing} aria-pressed={listening} aria-label={listening ? "듣기 멈추고 보내기" : "말하기"}
+              <button type="button" onClick={listen} aria-pressed={listening} aria-label={listening ? "듣기 멈추고 보내기" : "말하기"}
                 style={{ ...sx("flex:none; cursor:pointer; width:46px; height:46px; border-radius:50%; border:none; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 8px rgba(0,0,0,0.15)"), background: listening ? "#e0806a" : "#5f8a6e", animation: listening ? "dotPulse 1.2s infinite" : undefined }}>
                 <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="#fff" /><path d="M6 11a6 6 0 0 0 12 0M12 17v4" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round" /></svg>
               </button>
             )}
-            <input value={text} maxLength={1000} enterKeyHint="send" placeholder={`${nameOf(counselor ?? "noeul")}에게 이야기하기`} aria-label="이야기 쓰기"
+            <input value={text} maxLength={1000} enterKeyHint="send" placeholder="천천히, 편하게 이야기하세요" aria-label="이야기 쓰기"
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }}
               style={sx("flex:1; min-width:0; box-sizing:border-box; height:46px; padding:0 16px; border-radius:999px; border:1px solid #d5e0d8; background:rgba(255,255,255,0.95); color:#2f4a3e; font-size:16px; outline:none")} />
-            <button type="button" onClick={() => void send()} disabled={!text.trim() || typing} aria-label="보내기"
-              style={{ ...sx("flex:none; cursor:pointer; width:46px; height:46px; border-radius:50%; border:none; display:flex; align-items:center; justify-content:center"), background: text.trim() && !typing ? "#5f8a6e" : "#b9c9be" }}>
+            <button type="button" onClick={() => void send()} disabled={!text.trim()} aria-label="보내기"
+              style={{ ...sx("flex:none; cursor:pointer; width:46px; height:46px; border-radius:50%; border:none; display:flex; align-items:center; justify-content:center"), background: text.trim() ? "#5f8a6e" : "#b9c9be" }}>
               <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5 19.5 5l-4.6 15-3.4-6.1L4 12.5Z" fill="#fff" /></svg>
             </button>
           </div>

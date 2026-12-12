@@ -91,3 +91,21 @@ describe("시험판 경로 — 운영에서 안 열린다", () => {
     expect(ui).toMatch(/riskLevel\(t\) === 2/);
   });
 });
+
+describe("듣는 쪽 상담 — 끼어들지 않고 모인 말을 한 번에", () => {
+  it("모인 말은 빈 줄 없이 이어 붙이고, 맞장구는 돌아가며, 안내 문구 조사가 맞다", async () => {
+    const f = await import("./walk-flow");
+    expect(f.joinPending(["학부모 민원이 있었어요", "  ", "세 번이나요 "])).toBe("학부모 민원이 있었어요\n세 번이나요");
+    expect(new Set([0, 1, 2, 3].map(f.backchannel)).size).toBe(4);
+    expect(f.LISTEN_HINT("노을")).toContain("노을이 기다릴게요");
+    expect(f.LISTEN_HINT("바다")).toContain("바다가 기다릴게요");
+    expect(f.LISTEN_PAUSE_MS).toBeGreaterThanOrEqual(2000);
+  });
+  it("마음 산책 대화는 서버에 듣는 쪽(mode listen)으로 묻고, 위험한 말은 기다리지 않는다", () => {
+    const src = readFileSync(new URL("./WalkProto.tsx", import.meta.url), "utf8");
+    expect(src).toContain('mode: "listen"');
+    const send = src.slice(src.indexOf("const sendText"), src.indexOf("const ask ="));
+    expect(send.indexOf("riskLevel(t) === 2")).toBeLessThan(send.indexOf("pendingRef.current.push"));
+  });
+});
+

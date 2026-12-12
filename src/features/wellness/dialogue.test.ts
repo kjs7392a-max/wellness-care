@@ -4,6 +4,7 @@ import { anthropicDialogue, safetyOf } from "./dialogue-anthropic";
 import type { Turn } from "./chat-store";
 import { parseObservation, selectPlan, type Observation } from "./dialogue-state";
 import { replyIssues, runDialogue, type DialogueTransport } from "./dialogue-engine";
+import { LISTEN_STYLE, writerPrompt } from "./dialogue-prompts";
 
 function observation(turns: Turn[], changes: Partial<Observation> = {}): Observation {
   const topic = { turn: turns.length - 1, quote: turns.at(-1)!.text };
@@ -47,6 +48,22 @@ describe("근거와 대화 행동", () => {
     o.safety.level = "urgent";
     expect(selectPlan(o, turns).action).toBe("safety_support");
     expect(() => parseObservation({ ...o, safety: { level: "urgent", evidence: null } }, turns)).toThrow("ungrounded-safety");
+  });
+  it("듣는 쪽(listen · 마음 산책): 최근 세 답에 질문이 하나라도 있으면 묻지 않고 받아 준다 · 안전 확인은 그대로", () => {
+    const turns = [m("관계가 어려워요"), b("어떤 관계예요?"), m("동료 사이요"), b("함께 일하는 사이라 신경 쓰이겠어요."), m("예전에는 같이 밥도 먹었어요")];
+    const o = observation(turns, { followUp: candidate(turns) });
+    expect(selectPlan(o, turns).action).toBe("invite");
+    expect(selectPlan(o, turns, { listen: true }).action).toBe("acknowledge");
+    const fresh = [m("요즘 학교가 힘들어요")];
+    expect(selectPlan(observation(fresh, { followUp: candidate(fresh) }), fresh, { listen: true }).action).toBe("invite");
+    const risky = observation(turns, { safety: { level: "check", evidence: { turn: 4, quote: turns[4].text } } });
+    expect(selectPlan(risky, turns, { listen: true }).action).toBe("safety_check");
+  });
+  it("듣는 쪽 말투 지시는 listen 일 때만 작성 프롬프트에 붙는다", () => {
+    const turns = [m("요즘 학교가 힘들어요")];
+    const o = observation(turns), p = selectPlan(o, turns);
+    expect(writerPrompt("noeul", 12, o, p, { listen: true })).toContain(LISTEN_STYLE);
+    expect(writerPrompt("noeul", 12, o, p)).not.toContain(LISTEN_STYLE);
   });
   it("직접 요청한 조언만 제안으로 선택한다", () => {
     const turns = [m("어떻게 해보면 좋을까요?")];

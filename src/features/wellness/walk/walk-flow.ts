@@ -154,3 +154,17 @@ export function distToPolyline(path: readonly [number, number][], x: number, z: 
   }
   return best;
 }
+
+/**
+ * 듣는 쪽 상담(2026-12-12 사용자 "상담사는 들어주고, 말하는 사람이 계속 자기 마음을 열어 놔야 한다").
+ * - 말이 끝나도 바로 끼어들지 않는다: 마지막 말 뒤 LISTEN_PAUSE_MS 동안 더 말하거나(마이크) 쓰는 중이면 기다렸다가, 모인 말을 한 번에 듣고 답한다.
+ * - 기다리는 동안 상담사는 끄덕이고 짧은 맞장구(소리 없이 말풍선만)를 보인다.
+ * - 답은 짧게(서버 mode "listen" — 질문은 드물게, 자기 이야기·조언 없이).
+ */
+export const LISTEN_PAUSE_MS = 2600;
+export const LISTEN_NOD_MS = 2400;
+export const BACKCHANNELS = ["음…", "네…", "음, 네…", "네, 듣고 있어요."] as const;
+export const backchannel = (n: number) => BACKCHANNELS[Math.abs(n) % BACKCHANNELS.length];
+/** 기다리는 동안 모인 말 — 한 번에 보낸다 */
+export const joinPending = (parts: readonly string[]) => parts.map((p) => p.trim()).filter(Boolean).join("\n");
+export const LISTEN_HINT = (name: string) => `더 하실 말이 있으면 이어서 말하거나 써 주세요. ${name}${josa(name, "이", "가")} 기다릴게요.`;

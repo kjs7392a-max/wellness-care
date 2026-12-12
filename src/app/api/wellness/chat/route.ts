@@ -37,7 +37,7 @@ export async function POST(req: Request) {
     const trial = process.env.VERCEL_ENV !== "production" ? body.speed : undefined;
     const models = trial === "strong" ? DEFAULT_MODELS
       : trial === "fast" ? { observe: "claude-haiku-5-5", write: "claude-haiku-5-5" } : FAST_SAFE_MODELS;
-    const result = await runDialogue(anthropicDialogue(new Anthropic({ apiKey }), models), [...history, { role: "me", text: message }], body.character, month);
+    const result = await runDialogue(anthropicDialogue(new Anthropic({ apiKey }), models), [...history, { role: "me", text: message }], body.character, month, { listen: body.mode === "listen" });
     if ("risk" in result) return NextResponse.json({ risk: true, reply: RISK_REPLY });
     return NextResponse.json({ reply: result.reply });
   } catch {
