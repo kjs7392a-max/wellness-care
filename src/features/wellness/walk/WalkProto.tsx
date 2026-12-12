@@ -284,7 +284,8 @@ export default function WalkProto() {
     try {
       const r = await fetch("/api/wellness/chat", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ message: t, history: history.current.slice(-HISTORY_LIMIT), character: characterOf(counselorRef.current ?? "noeul") }),
+        // speed "mixed" = 관찰은 빠른 모델 · 답은 지금 모델(프리뷰 실측 7~10초 → 3초 안팎 · 운영 라우트는 이 값을 무시)
+        body: JSON.stringify({ message: t, history: history.current.slice(-HISTORY_LIMIT), character: characterOf(counselorRef.current ?? "noeul"), speed: "mixed" }),
       });
       const j = (await r.json().catch(() => ({}))) as { reply?: unknown; risk?: boolean; fallback?: boolean };
       if (j.fallback) setNoAi(true);
