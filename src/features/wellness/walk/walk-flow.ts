@@ -6,7 +6,7 @@
  * 0단계에서 일부러 줄인 것(1단계에서 채운다):
  *   · 내 모습 = 귀여운 캐릭터(walk-chibi.ts) 6명 중 하나 — 부품형이라 꾸미기(머리·옷·소품)는 2단계에 그대로 붙인다.
  *   · 배경은 숲길만 열림 · 나머지 셋은 「준비 중」.
- *   · 말하기(음성 입력)는 아직 — 글로 쓰고, 상담사 말은 기기 음성으로 읽어 줄 수 있다.
+ *   · 말하기 = 브라우저 음성 인식(1단계 · 벤치 대화) · 상담사 말 = 기기 음성 읽기 · 글쓰기도 그대로.
  *   · 🚫 저장 없음 — 대화도 조약돌도 이 화면을 닫으면 사라진다(시험판).
  */
 import type { CharacterId } from "../characters";
@@ -23,6 +23,25 @@ export const BACKGROUNDS: readonly Background[] = [
   { id: "flowers", name: "꽃밭 언덕", mood: "따뜻한 위로가 필요할 때", ready: false },
   { id: "campfire", name: "밤 모닥불", mood: "하루를 조용히 정리하고 싶을 때", ready: false },
 ];
+
+/**
+ * 내 모습 꾸미기(1단계 기본판 · 2026-12-12) — 6명 중 고른 모습에 머리색·옷 색만 바꾼다(null = 그 사람 기본색).
+ * 부품형 꾸미기(머리 모양·옷 모양·소품)는 2단계.
+ */
+export interface Swatch { id: string | null; name: string }
+export const HAIR_SWATCHES: readonly Swatch[] = [
+  { id: null, name: "기본" }, { id: "#3a2a22", name: "짙은 갈색" }, { id: "#6b4a32", name: "갈색" },
+  { id: "#a37552", name: "밝은 갈색" }, { id: "#8c8781", name: "잿빛" },
+];
+export const TOP_SWATCHES: readonly Swatch[] = [
+  { id: null, name: "기본" }, { id: "#f2df8f", name: "노랑" }, { id: "#a9c2e8", name: "하늘" }, { id: "#f1c5b6", name: "분홍" },
+  { id: "#a8d5b0", name: "연두" }, { id: "#c9b8ea", name: "보라" }, { id: "#2e3b5e", name: "남색" },
+];
+export interface LookColors { hair: string | null; top: string | null }
+/** 같은 모습인지(캐릭터를 다시 만들지) 가르는 열쇠 */
+export function lookKey(avatar: AvatarId, c: LookColors = { hair: null, top: null }): string {
+  return `${avatar}|${c.hair ?? "-"}|${c.top ?? "-"}`;
+}
 
 /** 공간 캐릭터(아바타) → 마음의 대화 캐릭터(대화 말투) — 같은 사람이다 */
 export function characterOf(avatar: AvatarId): CharacterId {
@@ -48,7 +67,7 @@ export function greeting(name: string, revisit: boolean): string {
 /** 걷는 동안의 튜토리얼(첫 방문) — 기획 「튜토리얼 대본」의 0단계판(음성 입력 줄은 글쓰기로) */
 export const TUTORIAL: readonly string[] = [
   "같이 걸어요. 길은 제가 안내할게요. 편하게 따라오시면 돼요.",
-  "하고 싶은 말은 도착해서 아래 칸에 편하게 써 주세요. 제 말은 목소리로도 들으실 수 있어요.",
+  "도착하면 아래 마이크 단추를 누르고 편하게 말씀하세요. 글로 써 주셔도 돼요.",
   "그만하고 싶을 땐 언제든 왼쪽 위 나가기를 누르시면 돼요.",
   "지금은 시험판이라 여기서 나눈 이야기는 화면을 닫으면 사라져요.",
   "저는 AI라서 상담 선생님을 대신하진 못해요. 많이 힘드실 땐 바로 상담 선생님과 이어 드릴게요.",

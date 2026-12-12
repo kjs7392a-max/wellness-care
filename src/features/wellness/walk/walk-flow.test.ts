@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  BACKGROUNDS, FOREST_PATH, TUTORIAL, afterChoose, canGo, characterOf, counselorChoices,
-  distToPolyline, greeting, josa, lineMs, nameOf, treeSpots,
+  BACKGROUNDS, FOREST_PATH, HAIR_SWATCHES, TOP_SWATCHES, TUTORIAL, afterChoose, canGo, characterOf, counselorChoices,
+  distToPolyline, greeting, josa, lineMs, lookKey, nameOf, treeSpots,
 } from "./walk-flow";
 
 describe("마음 산책 흐름", () => {
@@ -31,6 +31,18 @@ describe("마음 산책 흐름", () => {
   it("0단계는 숲길만 열려 있다", () => {
     expect(BACKGROUNDS.filter((b) => b.ready).map((b) => b.id)).toEqual(["forest"]);
     expect(BACKGROUNDS).toHaveLength(4);
+  });
+});
+
+describe("내 모습 꾸미기(기본판)", () => {
+  it("머리색·옷 색 첫 칸은 「기본」(그 사람 원래 색)", () => {
+    expect(HAIR_SWATCHES[0]).toEqual({ id: null, name: "기본" });
+    expect(TOP_SWATCHES[0]).toEqual({ id: null, name: "기본" });
+    for (const s of [...HAIR_SWATCHES.slice(1), ...TOP_SWATCHES.slice(1)]) expect(s.id).toMatch(/^#[0-9a-f]{6}$/);
+  });
+  it("모습·색이 같으면 같은 열쇠(캐릭터를 다시 만들지 않는다)", () => {
+    expect(lookKey("bada")).toBe(lookKey("bada", { hair: null, top: null }));
+    expect(lookKey("bada", { hair: "#6b4a32", top: null })).not.toBe(lookKey("bada"));
   });
 });
 

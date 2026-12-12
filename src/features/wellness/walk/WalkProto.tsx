@@ -13,9 +13,9 @@ import { HISTORY_LIMIT, type Turn } from "../chat-store";
 import { pickKoreanVoice } from "../meditation-voice";
 import { AVATARS, avatarOf, avatarSrc, type AvatarId } from "../space-avatars";
 import {
-  BACKGROUNDS, CLOSING_LINE, NEAR_LINE, REVISIT_WALK, SIT_LINE, TUTORIAL,
+  BACKGROUNDS, CLOSING_LINE, HAIR_SWATCHES, NEAR_LINE, REVISIT_WALK, SIT_LINE, TOP_SWATCHES, TUTORIAL,
   afterChoose, canGo, characterOf, counselorChoices, greeting, lineMs, nameOf,
-  type BackgroundId, type WalkPhase,
+  type BackgroundId, type LookColors, type Swatch, type WalkPhase,
 } from "./walk-flow";
 import { createWalkStage, type WalkHeads, type WalkStage } from "./walk-stage";
 
@@ -63,6 +63,8 @@ export default function WalkProto() {
   }, []);
 
   const [me, setMe] = useState<AvatarId>(() => AVATARS[Math.floor(Math.random() * AVATARS.length)].id);
+  const [colors, setColors] = useState<LookColors>({ hair: null, top: null });
+  const colorsRef = useRef(colors); colorsRef.current = colors;
   const [counselor, setCounselor] = useState<AvatarId | null>(null);
   const [bg, setBg] = useState<BackgroundId | null>(null);
   const [visits, setVisits] = useState(0);
@@ -156,12 +158,12 @@ export default function WalkProto() {
     const speed = Number(new URLSearchParams(window.location.search).get("speed")) || 1; // 시험용
     const stage = createWalkStage(canvas, (h) => { place(coBubble.current, h.counselor); place(meBubble.current, h.me); }, { timeScale: speed });
     stageRef.current = stage;
-    stage.setMe(me);
+    stage.setMe(me, colorsRef.current);
     stage.toDoor();
     return () => { stage.dispose(); stageRef.current = null; clearQueue(); windStop.current?.(); window.speechSynthesis?.cancel(); void acRef.current?.close(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useEffect(() => { stageRef.current?.setMe(me); }, [me]);
+  useEffect(() => { stageRef.current?.setMe(me, colors); }, [me, colors]);
 
   const whiteOut = (mid: () => void) => new Promise<void>((done) => {
     setFlash(true);
@@ -169,6 +171,7 @@ export default function WalkProto() {
   });
 
   const backToDoor = (finished: boolean) => {
+    recRef.current?.abort(); recRef.current = null; setListening(false); setMicNote(null);
     clearQueue(); setCoLine(null); setMeLine(null); setRisk(false); setTyping(false); setMetDone(false); setBg(null);
     window.speechSynthesis?.cancel();
     wind(false);
@@ -221,15 +224,59 @@ export default function WalkProto() {
     say(SIT_LINE);
   };
 
-  const send = async () => {
+  // ---- 말하기(브라우저 음성 인식 · ko-KR) — 누르면 듣고, 말을 마치면 그대로 보낸다 ----
+  type Rec = { lang: string; interimResults: boolean; continuous: boolean; start(): void; stop(): void; abort(): void;
+    onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
+    onend: (() => void) | null; onerror: ((e: { error: string }) => void) | null };
+  const RecCtor = typeof window === "undefined" ? undefined
+    : ((window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec }).SpeechRecognition
+      ?? (window as unknown as { webkitSpeechRecognition?: new () => Rec }).webkitSpeechRecognition);
+  const recRef = useRef<Rec | null>(null);
+  const [listening, setListening] = useState(false);
+  const [micNote, setMicNote] = useState<string | null>(null);
+  const listen = () => {
+    if (!RecCtor || typing || phaseRef.current !== "talk") return;
+    if (recRef.current) { recRef.current.stop(); return; } // 한 번 더 누르면 멈추고 보낸다
+    window.speechSynthesis?.cancel(); // 상담사 목소리를 듣고 받아 적지 않게
+    const rec = new RecCtor();
+    rec.lang = "ko-KR"; rec.interimResults = true; rec.continuous = false;
+    let finalText = "", heard = "";
+    rec.onresult = (e) => {
+      let interim = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const r = e.results[i];
+        if (r.isFinal) finalText += r[0].transcript; else interim += r[0].transcript;
+      }
+      heard = (finalText + interim).trim();
+      if (heard) setMeLine(heard);
+    };
+    rec.onerror = (e) => {
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") setMicNote("마이크 권한이 꺼져 있어요. 글로 써 주셔도 돼요.");
+      else if (e.error !== "no-speech" && e.error !== "aborted") setMicNote("목소리를 잘 못 들었어요. 다시 눌러 말하거나 글로 써 주세요.");
+    };
+    rec.onend = () => {
+      recRef.current = null; setListening(false);
+      const t = (finalText || heard).trim();
+      if (t) void sendText(t); else setMeLine(null);
+    };
+    recRef.current = rec; setListening(true); setMicNote(null); setMeLine(null);
+    try { rec.start(); } catch { recRef.current = null; setListening(false); }
+  };
+  useEffect(() => () => { recRef.current?.abort(); }, []);
+
+  const send = () => {
     const t = text.trim();
     if (!t || typing || phaseRef.current !== "talk") return;
-    setText(""); setMeLine(t); setRisk(false);
+    setText(""); void sendText(t);
+  };
+  const sendText = async (t: string): Promise<boolean> => {
+    if (!t || typing || phaseRef.current !== "talk") return false;
+    setMeLine(t); setRisk(false);
     if (riskLevel(t) === 2) {
       // 위험한 표현 — 서버에 보내지 않고 바로 안내(「오늘, 어떤 하루였나요?」와 같은 문구)
       setTyping(true);
       window.setTimeout(() => { setTyping(false); setMeLine(null); say(RISK_REPLY[0]); setRisk(true); }, 700);
-      return;
+      return true;
     }
     setTyping(true); setCoLine(null);
     stageRef.current?.nod("counselor"); // 들었다는 끄덕임
@@ -247,9 +294,10 @@ export default function WalkProto() {
         history.current.push({ role: "me", text: t }, { role: "bot", text: reply });
       }
     } catch { /* 연결 안 됨 — 기본 문구 */ }
-    if (phaseRef.current !== "talk") return;
+    if (phaseRef.current !== "talk") return true;
     setTyping(false); setMeLine(null);
     if (isRisk) { say(RISK_REPLY[0]); setRisk(true); } else say(reply);
+    return true;
   };
 
   const finish = async () => {
@@ -319,8 +367,10 @@ export default function WalkProto() {
               );
             })}
           </div>
+          <SwatchRow label="머리색" items={HAIR_SWATCHES} value={colors.hair} base={avatarOf(me)?.hair ?? "#3a2a22"} onPick={(id) => setColors((c) => ({ ...c, hair: id }))} />
+          <SwatchRow label="옷 색" items={TOP_SWATCHES} value={colors.top} base={avatarOf(me)?.shirt ?? "#a9c2e8"} onPick={(id) => setColors((c) => ({ ...c, top: id }))} />
           <button type="button" onClick={() => void ringBell()} style={btn(true)}>벨 누르기</button>
-          <div style={sx("font-size:11.5px; color:#8aa596; text-align:center; line-height:1.5")}>0단계 시험판 — 흐름과 분위기를 보는 화면이에요. 대화는 저장되지 않아요.</div>
+          <div style={sx("font-size:11.5px; color:#8aa596; text-align:center; line-height:1.5")}>시험판 — 흐름과 분위기를 보는 화면이에요. 대화와 꾸민 모습은 저장되지 않아요.</div>
         </div>
       )}
 
@@ -386,7 +436,18 @@ export default function WalkProto() {
               이 시험판 주소에는 AI 답 연결이 아직 없어 답이 오지 않아요. 흐름과 화면만 봐 주세요.
             </div>
           )}
+          {(listening || micNote) && (
+            <div role="status" style={sx("padding:8px 12px; border-radius:12px; background:rgba(255,255,255,0.92); border:1px solid #d5e0d8; font-size:12px; color:#4d6a5a; line-height:1.5")}>
+              {listening ? "듣고 있어요 · 말을 마치면 잠시 뒤 저절로 보내요(브라우저 음성 인식)" : micNote}
+            </div>
+          )}
           <div style={sx("display:flex; gap:8px; align-items:center")}>
+            {RecCtor && (
+              <button type="button" onClick={listen} disabled={typing} aria-pressed={listening} aria-label={listening ? "듣기 멈추고 보내기" : "말하기"}
+                style={{ ...sx("flex:none; cursor:pointer; width:46px; height:46px; border-radius:50%; border:none; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 8px rgba(0,0,0,0.15)"), background: listening ? "#e0806a" : "#5f8a6e", animation: listening ? "dotPulse 1.2s infinite" : undefined }}>
+                <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="#fff" /><path d="M6 11a6 6 0 0 0 12 0M12 17v4" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round" /></svg>
+              </button>
+            )}
             <input value={text} maxLength={1000} enterKeyHint="send" placeholder={`${nameOf(counselor ?? "noeul")}에게 이야기하기`} aria-label="이야기 쓰기"
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }}
@@ -412,6 +473,26 @@ export default function WalkProto() {
       )}
 
       <div aria-hidden style={{ ...sx("position:absolute; inset:0; z-index:9; background:#fffef8; pointer-events:none"), opacity: flash ? 1 : 0, transition: `opacity ${FADE_MS}ms ease` }} />
+    </div>
+  );
+}
+
+/** 색 고르기 한 줄(내 모습 꾸미기) — 「기본」은 그 사람 원래 색 */
+function SwatchRow({ label, items, value, base, onPick }: { label: string; items: readonly Swatch[]; value: string | null; base: string; onPick: (id: string | null) => void }) {
+  return (
+    <div data-walk-swatches style={sx("display:flex; align-items:center; gap:8px")}>
+      <div style={sx(`flex:none; width:44px; font-size:12px; font-weight:800; color:${INK}`)}>{label}</div>
+      <div style={sx("flex:1; display:flex; gap:7px; flex-wrap:wrap")}>
+        {items.map((it) => {
+          const on = it.id === value;
+          return (
+            <button key={it.name} type="button" onClick={() => onPick(it.id)} aria-pressed={on} aria-label={`${label} ${it.name}`} title={it.name}
+              style={{ ...sx("cursor:pointer; width:26px; height:26px; border-radius:50%; padding:0; border:2px solid #fff"), background: it.id ?? base, boxShadow: on ? "0 0 0 2px #5f8a6e" : "0 0 0 1px #d5e0d8", position: "relative" }}>
+              {it.id === null && <span aria-hidden style={sx("position:absolute; inset:-2px; border-radius:50%; border:1.5px dashed rgba(255,255,255,0.9)")} />}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

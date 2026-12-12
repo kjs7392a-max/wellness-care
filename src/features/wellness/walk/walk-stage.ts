@@ -9,12 +9,13 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { avatarOf, type AvatarId } from "../space-avatars";
 import { Chibi, toon, toonGradient } from "./walk-chibi";
-import { FOREST_PATH, NEAR_DIST, SIDE_OFFSET, WALK_SPEED, distToPolyline, treeSpots } from "./walk-flow";
+import { FOREST_PATH, NEAR_DIST, SIDE_OFFSET, WALK_SPEED, distToPolyline, lookKey, treeSpots, type LookColors } from "./walk-flow";
 
 export interface ScreenPt { x: number; y: number }
 export interface WalkHeads { me: ScreenPt | null; counselor: ScreenPt | null }
 export interface WalkStage {
-  setMe(a: AvatarId): void;
+  /** 내 모습 — colors = 꾸미기 색(머리·윗옷) */
+  setMe(a: AvatarId, colors?: LookColors): void;
   setCounselor(a: AvatarId | null): void;
   toDoor(): void;
   openDoor(): Promise<void>;
@@ -391,8 +392,10 @@ export function createWalkStage(canvas: HTMLCanvasElement, onFrame: (h: WalkHead
     talkT = 0;
     pathWalking = false;
     shown = true;
-    constructor(public avatar: AvatarId) {
-      this.chibi = new Chibi(avatar, avatarOf(avatar)!);
+    key: string;
+    constructor(public avatar: AvatarId, colors?: LookColors) {
+      this.key = lookKey(avatar, colors);
+      this.chibi = new Chibi(avatar, avatarOf(avatar)!, { hair: colors?.hair, top: colors?.top });
       this.chibi.speed = WALK_SPEED;
       this.holder.add(this.chibi.root); scene.add(this.holder);
     }
@@ -425,12 +428,12 @@ export function createWalkStage(canvas: HTMLCanvasElement, onFrame: (h: WalkHead
 
   let me: Person | null = null;
   let co: Person | null = null;
-  const personFor = (prev: Person | null, a: AvatarId | null) => {
-    if (prev && a && prev.avatar === a) return prev;
+  const personFor = (prev: Person | null, a: AvatarId | null, colors?: LookColors) => {
+    if (prev && a && prev.key === lookKey(a, colors)) return prev;
     const p0 = prev?.holder.position.clone(), y0 = prev?.yaw, shown = prev?.shown ?? true;
     prev?.remove();
     if (!a || !avatarOf(a)) return null;
-    const p = new Person(a);
+    const p = new Person(a, colors);
     if (p0) p.place(p0, y0 ?? 0);
     p.show(shown);
     return p;
@@ -456,7 +459,7 @@ export function createWalkStage(canvas: HTMLCanvasElement, onFrame: (h: WalkHead
   };
   const desired = (): [THREE.Vector3, THREE.Vector3] => {
     const tall = cam.aspect < 0.8; // 세로 폰 — 아래 카드가 화면을 더 많이 덮는다
-    if (camMode === "door") return lifted(DOOR.clone().add(new THREE.Vector3(-0.5, 1.0, 0)), new THREE.Vector3(0, 0.2, 1), fit(1.7, 2.1), tall ? 0.3 : 0.12);
+    if (camMode === "door") return lifted(DOOR.clone().add(new THREE.Vector3(-0.5, 1.0, 0)), new THREE.Vector3(0, 0.2, 1), fit(1.7, 2.1), tall ? 0.42 : 0.16);
     if (camMode === "start") {
       const r = N0.clone().negate();
       return lifted(START.clone().addScaledVector(UP, 0.6).addScaledVector(T0, 0.6).addScaledVector(N0, 0.4), r.multiplyScalar(0.85).addScaledVector(T0, 0.4).addScaledVector(UP, 0.62), fit(1.7, 2.4), tall ? 0.34 : 0.16);
@@ -542,7 +545,7 @@ export function createWalkStage(canvas: HTMLCanvasElement, onFrame: (h: WalkHead
   };
 
   const stage: WalkStage = {
-    setMe(a) { me = personFor(me, a); },
+    setMe(a, colors) { me = personFor(me, a, colors); },
     setCounselor(a) { co = personFor(co, a); co?.show(false); },
     toDoor() {
       walking = null; doorAnim = null; walkS = 0; smT.copy(T0);

@@ -121,7 +121,8 @@ export class Chibi {
   /** 걸음 빠르기(m/s) — 다리 흔드는 빠르기를 맞춘다 */
   speed = 0.9;
 
-  constructor(public id: AvatarId, def: AvatarDef) {
+  /** over = 내 모습 꾸미기 색(머리·윗옷 · null 이면 그 사람 기본색) */
+  constructor(public id: AvatarId, def: AvatarDef, over: { hair?: string | null; top?: string | null } = {}) {
     const m = (c: THREE.ColorRepresentation) => { const x = toon(c); this.mats.push(x); return x; };
     const g = <T extends THREE.BufferGeometry>(x: T) => { this.geos.push(x); return x; };
     const mesh = (geo: THREE.BufferGeometry, mat: THREE.Material, outline = false, k = 1.045) => {
@@ -130,10 +131,12 @@ export class Chibi {
       return me;
     };
     const skin = new THREE.MeshToonMaterial({ color: def.skin, gradientMap: softGradient() }); this.mats.push(skin);
-    const hairC = new THREE.Color(def.hair);
-    if (def.gray) hairC.lerp(new THREE.Color(def.gray), def.id === "baram" ? 0.55 : 0.3);
-    hairC.lerp(new THREE.Color(0x6a4a36), 0.2); // 새까만 머리는 딱딱해 보여 살짝 갈색 쪽으로
-    const hair = m(hairC), shirt = m(def.shirt), inner = m(def.inner), pants = m(def.pants), shoe = m(0x4a3b33);
+    const hairC = new THREE.Color(over.hair ?? def.hair);
+    if (!over.hair) {
+      if (def.gray) hairC.lerp(new THREE.Color(def.gray), def.id === "baram" ? 0.55 : 0.3);
+      hairC.lerp(new THREE.Color(0x6a4a36), 0.2); // 새까만 머리는 딱딱해 보여 살짝 갈색 쪽으로
+    }
+    const hair = m(hairC), shirt = m(over.top ?? def.shirt), inner = m(def.inner), pants = m(def.pants), shoe = m(0x4a3b33);
 
     this.root.add(this.body);
     // ---- 다리(골반 0.30) ----
@@ -168,7 +171,7 @@ export class Chibi {
     const face = new THREE.Group(); face.position.copy(hc); face.scale.set(1.03, 0.96, 0.96); this.head.add(face);
     const skull = mesh(g(new THREE.SphereGeometry(HR, 40, 28)), skin, true, 1.018); face.add(skull);
     // 얼굴 그림 조각(머리보다 아주 조금 바깥) — 눈·눈썹·코·볼·입
-    const brow = "#" + new THREE.Color(def.hair).lerp(new THREE.Color(def.skin), 0.15).getHexString();
+    const brow = "#" + new THREE.Color(over.hair ?? def.hair).lerp(new THREE.Color(def.skin), 0.15).getHexString();
     this.faceTex = [false, true].flatMap((open) => [false, true].map((closed) => {
       const t = new THREE.CanvasTexture(faceCanvas({ closed, open, female: def.gender === "f", brow }));
       t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
