@@ -36,7 +36,10 @@ async function requestDraft(stage: "observe" | "write", request: () => Promise<A
  *   빠른 관찰이 none 이면 취소한다 — 위험한 순간도 지금(강한 모델만)과 같은 빠르기. 관찰 비용은 최대 두 배.
  */
 export interface DialogueModels { observe: string; write: string; escalate?: string }
+/** 소네트만(예전 운영 기본) — anthropicDialogue 를 모델 없이 부르면 이것 */
 export const DEFAULT_MODELS: DialogueModels = { observe: "claude-sonnet-5", write: "claude-sonnet-5" };
+/** 운영(2026-12-12 사용자 승인): 관찰은 하이쿠, 안전 신호가 보이면 소네트 판단 · 답 쓰기는 소네트 */
+export const FAST_SAFE_MODELS: DialogueModels = { observe: "claude-haiku-5-5", write: "claude-sonnet-5", escalate: "claude-sonnet-5" };
 /** 관찰 JSON 의 safety.level — 못 읽으면 "unknown"(다시 관찰) */
 export function safetyOf(text: string): string {
   try {
