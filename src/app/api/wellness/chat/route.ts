@@ -3,7 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { riskLevel, RISK_REPLY } from "@/features/wellness/risk";
 import { HISTORY_LIMIT, type Turn } from "@/features/wellness/chat-store";
 import { runDialogue } from "@/features/wellness/dialogue-engine";
-import { anthropicDialogue, DEFAULT_MODELS, FAST_SAFE_MODELS } from "@/features/wellness/dialogue-anthropic";
+import { anthropicDialogue, DEFAULT_MODELS, FAST_SAFE_MODELS, type UsageRow } from "@/features/wellness/dialogue-anthropic";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -37,9 +37,13 @@ export async function POST(req: Request) {
     const trial = process.env.VERCEL_ENV !== "production" ? body.speed : undefined;
     const models = trial === "strong" ? DEFAULT_MODELS
       : trial === "fast" ? { observe: "claude-haiku-5-5", write: "claude-haiku-5-5" } : FAST_SAFE_MODELS;
-    const result = await runDialogue(anthropicDialogue(new Anthropic({ apiKey }), models), [...history, { role: "me", text: message }], body.character, month, { listen: body.mode === "listen" });
-    if ("risk" in result) return NextResponse.json({ risk: true, reply: RISK_REPLY });
-    return NextResponse.json({ reply: result.reply });
+    // 사용량 재기(프리뷰 전용 · usage: true) — 모델별 토큰 수만 돌려준다(대화 글·관찰 내용은 담지 않는다)
+    const rows: UsageRow[] = [];
+    const meter = process.env.VERCEL_ENV !== "production" && body.usage === true ? (r: UsageRow) => { rows.push(r); } : undefined;
+    const result = await runDialogue(anthropicDialogue(new Anthropic({ apiKey }), models, meter), [...history, { role: "me", text: message }], body.character, month, { listen: body.mode === "listen" });
+    const usage = meter ? { usage: rows } : {};
+    if ("risk" in result) return NextResponse.json({ risk: true, reply: RISK_REPLY, ...usage });
+    return NextResponse.json({ reply: result.reply, ...usage });
   } catch {
     // Do not log SDK errors: they can contain request/response text. No fabricated fallback conversation.
     console.warn("[wellness/chat] dialogue unavailable");

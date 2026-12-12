@@ -17,8 +17,16 @@ function messagesFor(turns: Turn[]): Anthropic.MessageParam[] {
   }
   return messages;
 }
-async function requestDraft(stage: "observe" | "write", request: () => Promise<Anthropic.Message>): Promise<Draft> {
-  try { return draft(await request()); }
+/** 사용량 재기(프리뷰 전용 · 2026-12-12 사용자 "해" — 한 번 답에 드는 비용을 실측) — 토큰 수만, 대화 글은 담지 않는다 */
+export interface UsageRow { stage: "observe" | "observe-strong" | "write"; model: string; input: number; output: number; cacheRead: number; cacheWrite: number }
+export type Meter = (row: UsageRow) => void;
+async function requestDraft(stage: "observe" | "write", request: () => Promise<Anthropic.Message>, meter?: { fn: Meter; stage: UsageRow["stage"] }): Promise<Draft> {
+  try {
+    const message = await request();
+    const u = message.usage;
+    meter?.fn({ stage: meter.stage, model: message.model, input: u?.input_tokens ?? 0, output: u?.output_tokens ?? 0, cacheRead: u?.cache_read_input_tokens ?? 0, cacheWrite: u?.cache_creation_input_tokens ?? 0 });
+    return draft(message);
+  }
   catch (error) {
     if (error instanceof Anthropic.APIUserAbortError) throw error; // 일부러 취소한 강한 관찰 — 실패로 남기지 않는다
     const kind = error instanceof Anthropic.APIConnectionTimeoutError ? "timeout" : error instanceof Anthropic.APIError ? `http-${error.status ?? "unknown"}` : "transport";
@@ -47,20 +55,22 @@ export function safetyOf(text: string): string {
     return typeof level === "string" ? level : "unknown";
   } catch { return "unknown"; }
 }
-export function anthropicDialogue(api: Anthropic, models: DialogueModels = DEFAULT_MODELS): DialogueTransport {
-  const observeWith = (model: string, system: string, turns: Turn[], signal?: AbortSignal) => requestDraft("observe", () => api.messages.create({
+/** meter 가 있으면 토큰 수를 알려 주고, 강한 관찰도 취소하지 않고 끝까지 받아 잰다(가장 비싼 경우 = 위쪽 끝) */
+export function anthropicDialogue(api: Anthropic, models: DialogueModels = DEFAULT_MODELS, meter?: Meter): DialogueTransport {
+  const observeWith = (model: string, system: string, turns: Turn[], signal?: AbortSignal, stage: UsageRow["stage"] = "observe") => requestDraft("observe", () => api.messages.create({
     model, max_tokens: 1800, system,
     messages: [{ role: "user", content: JSON.stringify(turns.map((t, i) => ({ turn: i, ...t }))) }],
     output_config: { format: { type: "json_schema", schema: OBSERVATION_SCHEMA } },
-  }, { timeout: 35000, maxRetries: 0, signal }));
+  }, { timeout: 35000, maxRetries: 0, signal }), meter && { fn: meter, stage });
   return {
     async observe(system, turns) {
       if (!models.escalate || models.escalate === models.observe) return observeWith(models.observe, system, turns);
       const stop = new AbortController();
-      const strong = observeWith(models.escalate, system, turns, stop.signal);
+      const strong = observeWith(models.escalate, system, turns, meter ? undefined : stop.signal, "observe-strong");
       let first: Draft | null = null;
       try { first = await observeWith(models.observe, system, turns); } catch { /* 빠른 관찰이 실패하면 강한 관찰을 기다린다 */ }
       if (first?.complete && safetyOf(first.text) === "none") {
+        if (meter) { await strong.catch(() => undefined); return first; } // 재는 중엔 끝까지 받아 비용을 잰다
         strong.catch(() => undefined); // 취소한 요청의 실패는 버린다
         stop.abort();
         return first;
@@ -68,7 +78,7 @@ export function anthropicDialogue(api: Anthropic, models: DialogueModels = DEFAU
       return strong;
     },
     async write(system, turns) {
-      return requestDraft("write", () => api.messages.create({ model: models.write, max_tokens: 400, system, messages: messagesFor(turns) }, { timeout: 20000, maxRetries: 0 }));
+      return requestDraft("write", () => api.messages.create({ model: models.write, max_tokens: 400, system, messages: messagesFor(turns) }, { timeout: 20000, maxRetries: 0 }), meter && { fn: meter, stage: "write" });
     },
   };
 }

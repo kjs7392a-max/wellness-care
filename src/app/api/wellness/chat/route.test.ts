@@ -51,4 +51,16 @@ describe("대화 API 경계", () => {
     await POST(request({ message: "피곤해요", speed: "strong" }));
     expect(mocks.dialogue.mock.calls.at(-1)?.[1]).toEqual({ id: "strong" });
   });
+  it("사용량(토큰 수)은 프리뷰에서 usage:true 일 때만 재고, 운영에선 재지도 돌려주지도 않는다", async () => {
+    mocks.run.mockResolvedValue({ reply: "네." });
+    vi.stubEnv("VERCEL_ENV", "production");
+    const prod = await (await POST(request({ message: "피곤해요", usage: true }))).json();
+    expect(prod).toEqual({ reply: "네." });
+    expect(mocks.dialogue.mock.calls.at(-1)?.[2]).toBeUndefined();
+    vi.stubEnv("VERCEL_ENV", "preview");
+    const pre = await (await POST(request({ message: "피곤해요", usage: true }))).json();
+    expect(pre).toEqual({ reply: "네.", usage: [] });
+    expect(typeof mocks.dialogue.mock.calls.at(-1)?.[2]).toBe("function");
+  });
 });
+
