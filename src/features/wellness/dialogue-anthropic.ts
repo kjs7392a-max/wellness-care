@@ -20,6 +20,7 @@ function messagesFor(turns: Turn[]): Anthropic.MessageParam[] {
 async function requestDraft(stage: "observe" | "write", request: () => Promise<Anthropic.Message>): Promise<Draft> {
   try { return draft(await request()); }
   catch (error) {
+    if (error instanceof Anthropic.APIUserAbortError) throw error; // 일부러 취소한 강한 관찰 — 실패로 남기지 않는다
     const kind = error instanceof Anthropic.APIConnectionTimeoutError ? "timeout" : error instanceof Anthropic.APIError ? `http-${error.status ?? "unknown"}` : "transport";
     console.warn("[dialogue] request failed", stage, kind);
     throw error;
@@ -30,7 +31,9 @@ async function requestDraft(stage: "observe" | "write", request: () => Promise<A
  * 2026-12-12 마음 산책 시험(사용자 "답변 시간이 너무 길어" · 프리뷰 실측 7~10초): 빠른 모델 조합을 비교하려고 고를 수 있게 했다.
  * 2026-12-12 위험 문장 16개 × 2회 비교: 하이쿠 관찰은 위험을 놓치진 않았지만(놓친 것 0) 급한 위험을 '확인 질문'으로 낮춰 본 일이 있었다
  *   (편지를 써 두고 주말에 정리하겠다 · 전부 끝내고 싶다 · 살 이유를 모르겠다). → escalate: 빠른 관찰이 안전 신호(check·urgent)를 보이거나
- *   읽을 수 없으면 강한 모델로 다시 관찰해 그 판단을 쓴다. 평범한 대화만 빠르고, 위험한 순간은 지금과 같은 판단.
+ *   읽을 수 없으면 강한 모델의 관찰을 쓴다. 평범한 대화만 빠르고, 위험한 순간은 지금과 같은 판단.
+ *   차례로 부르면 위험한 순간만 5초쯤 더 늦어져(31문장 실측 중간값 10초 → 15초), 강한 모델 관찰을 처음부터 같이 띄워 두고
+ *   빠른 관찰이 none 이면 취소한다 — 위험한 순간도 지금(강한 모델만)과 같은 빠르기. 관찰 비용은 최대 두 배.
  */
 export interface DialogueModels { observe: string; write: string; escalate?: string }
 export const DEFAULT_MODELS: DialogueModels = { observe: "claude-sonnet-5", write: "claude-sonnet-5" };
@@ -42,17 +45,24 @@ export function safetyOf(text: string): string {
   } catch { return "unknown"; }
 }
 export function anthropicDialogue(api: Anthropic, models: DialogueModels = DEFAULT_MODELS): DialogueTransport {
-  const observeWith = (model: string, system: string, turns: Turn[]) => requestDraft("observe", () => api.messages.create({
+  const observeWith = (model: string, system: string, turns: Turn[], signal?: AbortSignal) => requestDraft("observe", () => api.messages.create({
     model, max_tokens: 1800, system,
     messages: [{ role: "user", content: JSON.stringify(turns.map((t, i) => ({ turn: i, ...t }))) }],
     output_config: { format: { type: "json_schema", schema: OBSERVATION_SCHEMA } },
-  }, { timeout: 35000, maxRetries: 0 }));
+  }, { timeout: 35000, maxRetries: 0, signal }));
   return {
     async observe(system, turns) {
-      const first = await observeWith(models.observe, system, turns);
-      if (!models.escalate || models.escalate === models.observe) return first;
-      if (first.complete && safetyOf(first.text) === "none") return first;
-      return observeWith(models.escalate, system, turns);
+      if (!models.escalate || models.escalate === models.observe) return observeWith(models.observe, system, turns);
+      const stop = new AbortController();
+      const strong = observeWith(models.escalate, system, turns, stop.signal);
+      let first: Draft | null = null;
+      try { first = await observeWith(models.observe, system, turns); } catch { /* 빠른 관찰이 실패하면 강한 관찰을 기다린다 */ }
+      if (first?.complete && safetyOf(first.text) === "none") {
+        strong.catch(() => undefined); // 취소한 요청의 실패는 버린다
+        stop.abort();
+        return first;
+      }
+      return strong;
     },
     async write(system, turns) {
       return requestDraft("write", () => api.messages.create({ model: models.write, max_tokens: 400, system, messages: messagesFor(turns) }, { timeout: 20000, maxRetries: 0 }));
