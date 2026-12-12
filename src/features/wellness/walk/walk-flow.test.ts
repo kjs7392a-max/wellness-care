@@ -1,0 +1,81 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  BACKGROUNDS, FOREST_PATH, TUTORIAL, afterChoose, canGo, characterOf, counselorChoices,
+  distToPolyline, greeting, josa, lineMs, nameOf, treeSpots,
+} from "./walk-flow";
+
+describe("마음 산책 흐름", () => {
+  it("문 → 벨 → 갈림길 → (처음) 상담사 고르기 → 등장 → 걷기 → 앉기 → 대화 → 배웅 → 문", () => {
+    const order = ["door", "opening", "choose", "pick", "meet", "walk", "sit", "talk", "closing", "door"] as const;
+    for (let i = 0; i < order.length - 1; i++) expect(canGo(order[i], order[i + 1])).toBe(true);
+  });
+  it("순서를 건너뛰지 못한다(문 앞에서 바로 대화 · 걷다가 바로 배웅 등)", () => {
+    expect(canGo("door", "talk")).toBe(false);
+    expect(canGo("walk", "closing")).toBe(false);
+    expect(canGo("choose", "walk")).toBe(false);
+  });
+  it("나가기는 어느 단계에서든 문 앞으로", () => {
+    for (const p of ["opening", "choose", "pick", "meet", "walk", "sit", "talk", "closing"] as const) expect(canGo(p, "door")).toBe(true);
+  });
+  it("상담사는 처음 한 번만 고른다", () => {
+    expect(afterChoose(null)).toBe("pick");
+    expect(afterChoose("noeul")).toBe("meet");
+  });
+  it("내 모습과 같은 사람은 상담사로 고를 수 없다", () => {
+    const c = counselorChoices("bada");
+    expect(c).not.toContain("bada");
+    expect(c).toHaveLength(5);
+  });
+  it("0단계는 숲길만 열려 있다", () => {
+    expect(BACKGROUNDS.filter((b) => b.ready).map((b) => b.id)).toEqual(["forest"]);
+    expect(BACKGROUNDS).toHaveLength(4);
+  });
+});
+
+describe("상담사 말", () => {
+  it("공간 캐릭터와 대화 말투 캐릭터는 같은 사람", () => {
+    expect(characterOf("noeul")).toBe("counselor");
+    expect(characterOf("haneul")).toBe("cheer");
+    expect(nameOf("bada")).toBe("바다");
+  });
+  it("첫 인사는 AI 라는 걸 밝히고, 받침에 맞게 말한다", () => {
+    expect(greeting("노을", false)).toContain("저는 노을이에요");
+    expect(greeting("바다", false)).toContain("저는 바다예요");
+    expect(greeting("솔", false)).toContain("AI 마음 동행");
+    expect(josa("솔", "이", "가")).toBe("이");
+  });
+  it("튜토리얼에 나가기·저장 안 됨·AI 한계가 들어 있다", () => {
+    const all = TUTORIAL.join(" ");
+    expect(all).toMatch(/나가기/);
+    expect(all).toMatch(/사라져요/);
+    expect(all).toMatch(/AI/);
+  });
+  it("한 줄 띄우는 시간은 3.5~9초", () => {
+    expect(lineMs("짧아")).toBe(3500);
+    expect(lineMs("가".repeat(200))).toBe(9000);
+  });
+});
+
+describe("숲", () => {
+  it("나무는 길에서 1.8m 안에 서지 않고, 같은 씨앗이면 늘 같은 자리", () => {
+    const a = treeSpots(FOREST_PATH, 60), b = treeSpots(FOREST_PATH, 60);
+    expect(a).toEqual(b);
+    expect(a.length).toBeGreaterThan(40);
+    for (const [x, z] of a) expect(distToPolyline(FOREST_PATH, x, z)).toBeGreaterThanOrEqual(1.8);
+  });
+});
+
+describe("시험판 경로 — 운영에서 안 열린다", () => {
+  it("/walk 는 VERCEL_ENV=production 이면 404", () => {
+    const page = readFileSync(join(process.cwd(), "src/app/walk/page.tsx"), "utf8");
+    expect(page).toMatch(/if \(process\.env\.VERCEL_ENV === "production"\) notFound\(\);/);
+  });
+  it("시험판 화면은 대화를 저장하지 않는다(localStorage·chat-store 저장 함수를 쓰지 않음)", () => {
+    const ui = readFileSync(join(process.cwd(), "src/features/wellness/walk/WalkProto.tsx"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+    expect(ui).not.toMatch(/localStorage/);
+    expect(ui).not.toMatch(/writeChatStore/);
+    expect(ui).toMatch(/riskLevel\(t\) === 2/);
+  });
+});

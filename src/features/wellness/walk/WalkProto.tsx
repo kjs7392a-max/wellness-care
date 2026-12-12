@@ -1,0 +1,404 @@
+"use client";
+/**
+ * 마음 산책 0단계 그레이박스 화면(2026-12-12) — /walk (프리뷰 전용 · 운영에선 안 열린다: src/app/walk/page.tsx).
+ * 흐름: 문 앞(내 모습 · 벨) → 문이 열림 → 갈림길(숲길) → 상담사 고르기(처음 한 번) → 상담사 등장 → 함께 걷기(튜토리얼) → 벤치에 앉아 대화 → 배웅 → 문 앞.
+ * 대화는 「오늘, 어떤 하루였나요?」와 같은 /api/wellness/chat · 위험 판정(riskLevel)을 먼저 본다.
+ * 🚫 저장 없음(시험판) — 대화·조약돌은 이 화면 안에서만. 닫으면 사라진다.
+ */
+import { useCallback, useEffect, useRef, useState } from "react";
+import { sx } from "../sx";
+import { RISK_REPLY, riskLevel } from "../risk";
+import { REPLY_UNAVAILABLE, normalizeReply } from "../short-reply";
+import { HISTORY_LIMIT, type Turn } from "../chat-store";
+import { pickKoreanVoice } from "../meditation-voice";
+import { AVATARS, avatarOf, avatarSrc, type AvatarId } from "../space-avatars";
+import {
+  BACKGROUNDS, CLOSING_LINE, NEAR_LINE, REVISIT_WALK, SIT_LINE, TUTORIAL,
+  afterChoose, canGo, characterOf, counselorChoices, greeting, lineMs, nameOf,
+  type BackgroundId, type WalkPhase,
+} from "./walk-flow";
+import { createWalkStage, type WalkHeads, type WalkStage } from "./walk-stage";
+
+const INK = "#2f4a3e";
+const FADE_MS = 450;
+
+/** 딩동 — 소리 파일 없이 */
+function dingDong(ac: AudioContext) {
+  const t0 = ac.currentTime;
+  ([[660, 0], [523, 0.38]] as const).forEach(([f, d]) => {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = "sine"; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t0 + d);
+    g.gain.exponentialRampToValueAtTime(0.22, t0 + d + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.95);
+    o.connect(g).connect(ac.destination); o.start(t0 + d); o.stop(t0 + d + 1);
+  });
+}
+/** 숲 바람 소리(걸러 낸 잡음 · 천천히 커졌다 작아진다) — 그레이박스용 자리 표시 */
+function startWind(ac: AudioContext): () => void {
+  const len = ac.sampleRate * 2, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }
+  const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
+  const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 520;
+  const g = ac.createGain(); g.gain.value = 0.05;
+  const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 0.09; lg.gain.value = 0.025;
+  lfo.connect(lg).connect(g.gain);
+  src.connect(lp).connect(g).connect(ac.destination);
+  src.start(); lfo.start();
+  return () => { try { src.stop(); lfo.stop(); } catch { /* 이미 멈춤 */ } };
+}
+
+export default function WalkProto() {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const stageRef = useRef<WalkStage | null>(null);
+  const coBubble = useRef<HTMLDivElement | null>(null);
+  const meBubble = useRef<HTMLDivElement | null>(null);
+
+  const [phase, setPhaseRaw] = useState<WalkPhase>("door");
+  const phaseRef = useRef<WalkPhase>("door");
+  const go = useCallback((to: WalkPhase) => {
+    if (!canGo(phaseRef.current, to)) return false;
+    phaseRef.current = to; setPhaseRaw(to); return true;
+  }, []);
+
+  const [me, setMe] = useState<AvatarId>(() => AVATARS[Math.floor(Math.random() * AVATARS.length)].id);
+  const [counselor, setCounselor] = useState<AvatarId | null>(null);
+  const [bg, setBg] = useState<BackgroundId | null>(null);
+  const [visits, setVisits] = useState(0);
+  const [coLine, setCoLine] = useState<string | null>(null);
+  const [meLine, setMeLine] = useState<string | null>(null);
+  const [typing, setTyping] = useState(false);
+  const [risk, setRisk] = useState(false);
+  const [metDone, setMetDone] = useState(false);
+  const [flash, setFlash] = useState(false);
+  const [confirmExit, setConfirmExit] = useState(false);
+  const [sound, setSound] = useState(true);
+  const [text, setText] = useState("");
+  const history = useRef<Turn[]>([]);
+
+  // ---- 소리·목소리 ----
+  const acRef = useRef<AudioContext | null>(null);
+  const windStop = useRef<(() => void) | null>(null);
+  const soundRef = useRef(sound); soundRef.current = sound;
+  const voiceRef = useRef<SpeechSynthesisVoice | null>(null);
+  const counselorRef = useRef<AvatarId | null>(counselor); counselorRef.current = counselor;
+  useEffect(() => {
+    const s = typeof window !== "undefined" ? window.speechSynthesis : undefined;
+    if (!s) return;
+    const read = () => { voiceRef.current = pickKoreanVoice(s.getVoices()) ?? null; };
+    read(); s.addEventListener?.("voiceschanged", read);
+    return () => s.removeEventListener?.("voiceschanged", read);
+  }, []);
+  const audio = () => {
+    if (!acRef.current) {
+      const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (AC) acRef.current = new AC();
+    }
+    void acRef.current?.resume();
+    return acRef.current;
+  };
+  const speak = useCallback((line: string) => {
+    const s = window.speechSynthesis;
+    if (!soundRef.current || !s || typeof SpeechSynthesisUtterance === "undefined") return;
+    try {
+      s.cancel();
+      const u = new SpeechSynthesisUtterance(line);
+      u.lang = "ko-KR"; if (voiceRef.current) u.voice = voiceRef.current;
+      const g = avatarOf(counselorRef.current)?.gender;
+      u.pitch = g === "f" ? 1.08 : 0.92; u.rate = 1;
+      s.speak(u);
+    } catch { /* 못 읽어도 말풍선은 보인다 */ }
+  }, []);
+  const wind = (on: boolean) => {
+    windStop.current?.(); windStop.current = null;
+    if (on && soundRef.current) { const ac = audio(); if (ac) windStop.current = startWind(ac); }
+  };
+  useEffect(() => {
+    if (!sound) { windStop.current?.(); windStop.current = null; window.speechSynthesis?.cancel(); }
+    else if (!["door", "opening"].includes(phaseRef.current)) wind(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sound]);
+
+  // ---- 상담사 말 줄 세우기(걷는 동안은 차례로, 다 읽으면 사라진다) ----
+  const queue = useRef<string[]>([]);
+  const qTimer = useRef<number | null>(null);
+  const say = useCallback((line: string) => { setCoLine(line); speak(line); }, [speak]);
+  const runQueue = useCallback(() => {
+    if (qTimer.current) window.clearTimeout(qTimer.current);
+    const next = queue.current.shift();
+    if (next === undefined) { qTimer.current = null; setCoLine(null); return; }
+    say(next);
+    qTimer.current = window.setTimeout(runQueue, lineMs(next));
+  }, [say]);
+  const enqueue = useCallback((lines: readonly string[]) => {
+    const idle = qTimer.current === null;
+    queue.current.push(...lines);
+    if (idle) runQueue();
+  }, [runQueue]);
+  const clearQueue = () => { queue.current = []; if (qTimer.current) window.clearTimeout(qTimer.current); qTimer.current = null; };
+
+  // ---- 장면 ----
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const place = (el: HTMLDivElement | null, p: WalkHeads["me"]) => {
+      if (!el) return;
+      if (!p) { el.style.visibility = "hidden"; return; }
+      el.style.visibility = "visible";
+      el.style.transform = `translate(calc(${p.x.toFixed(1)}px - 50%), calc(${p.y.toFixed(1)}px - 100%))`;
+    };
+    const stage = createWalkStage(canvas, (h) => { place(coBubble.current, h.counselor); place(meBubble.current, h.me); });
+    stageRef.current = stage;
+    stage.setMe(me);
+    stage.toDoor();
+    return () => { stage.dispose(); stageRef.current = null; clearQueue(); windStop.current?.(); window.speechSynthesis?.cancel(); void acRef.current?.close(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => { stageRef.current?.setMe(me); }, [me]);
+
+  const whiteOut = (mid: () => void) => new Promise<void>((done) => {
+    setFlash(true);
+    window.setTimeout(() => { mid(); setFlash(false); window.setTimeout(done, FADE_MS); }, FADE_MS + 80);
+  });
+
+  const backToDoor = (finished: boolean) => {
+    clearQueue(); setCoLine(null); setMeLine(null); setRisk(false); setTyping(false); setMetDone(false); setBg(null);
+    window.speechSynthesis?.cancel();
+    wind(false);
+    stageRef.current?.toDoor();
+    phaseRef.current = "door"; setPhaseRaw("door");
+    if (finished) setVisits((v) => v + 1);
+  };
+
+  const ringBell = async () => {
+    if (!go("opening")) return;
+    const ac = audio();
+    if (ac && soundRef.current) dingDong(ac);
+    // iOS: 첫 음성은 사용자 동작 안에서 — 빈 말로 열어 둔다
+    try { if (soundRef.current) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; window.speechSynthesis?.speak(u); } } catch { /* 무시 */ }
+    await stageRef.current?.openDoor();
+    await whiteOut(() => { stageRef.current?.toStart(); go("choose"); wind(true); });
+  };
+
+  const startMeet = async (who: AvatarId) => {
+    if (!go("meet")) return;
+    setMetDone(false);
+    await stageRef.current?.meet();
+    if (phaseRef.current !== "meet") return; // 오는 사이 나갔다
+    say(greeting(nameOf(who), visits > 0));
+    setMetDone(true);
+  };
+  const walkOn = () => { void chooseRoad(); };
+  const chooseRoad = async () => {
+    if (bg !== "forest") return;
+    const next = afterChoose(counselor);
+    if (next === "pick") { go("pick"); return; }
+    await startMeet(counselor!);
+  };
+  const pick = async (who: AvatarId) => {
+    setCounselor(who); counselorRef.current = who;
+    stageRef.current?.setCounselor(who);
+    phaseRef.current = "pick";
+    await startMeet(who);
+  };
+
+  const startWalk = async () => {
+    if (!go("walk")) return;
+    setCoLine(null);
+    enqueue(visits > 0 ? REVISIT_WALK : TUTORIAL);
+    await stageRef.current?.walk(() => enqueue([NEAR_LINE]));
+    clearQueue(); setCoLine(null);
+    if (!go("sit")) return;
+    await stageRef.current?.sit();
+    if (!go("talk")) return;
+    say(SIT_LINE);
+  };
+
+  const send = async () => {
+    const t = text.trim();
+    if (!t || typing || phaseRef.current !== "talk") return;
+    setText(""); setMeLine(t); setRisk(false);
+    if (riskLevel(t) === 2) {
+      // 위험한 표현 — 서버에 보내지 않고 바로 안내(「오늘, 어떤 하루였나요?」와 같은 문구)
+      setTyping(true);
+      window.setTimeout(() => { setTyping(false); setMeLine(null); say(RISK_REPLY[0]); setRisk(true); }, 700);
+      return;
+    }
+    setTyping(true); setCoLine(null);
+    let reply = REPLY_UNAVAILABLE, isRisk = false;
+    try {
+      const r = await fetch("/api/wellness/chat", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ message: t, history: history.current.slice(-HISTORY_LIMIT), character: characterOf(counselorRef.current ?? "noeul") }),
+      });
+      const j = (await r.json().catch(() => ({}))) as { reply?: unknown; risk?: boolean };
+      if (j.risk) isRisk = true;
+      else if (r.ok && typeof j.reply === "string" && j.reply.trim()) {
+        reply = normalizeReply(j.reply);
+        history.current.push({ role: "me", text: t }, { role: "bot", text: reply });
+      }
+    } catch { /* 연결 안 됨 — 기본 문구 */ }
+    if (phaseRef.current !== "talk") return;
+    setTyping(false); setMeLine(null);
+    if (isRisk) { say(RISK_REPLY[0]); setRisk(true); } else say(reply);
+  };
+
+  const finish = async () => {
+    if (!go("closing")) return;
+    setRisk(false); setMeLine(null);
+    say(CLOSING_LINE);
+    await new Promise((r) => window.setTimeout(r, lineMs(CLOSING_LINE)));
+    setCoLine(null);
+    await stageRef.current?.standUp();
+    await whiteOut(() => backToDoor(true));
+  };
+
+  const exit = () => {
+    if (phaseRef.current === "door") { window.location.href = "/"; return; }
+    setConfirmExit(true);
+  };
+
+  const btn = (strong: boolean) => sx(`cursor:pointer; border:none; border-radius:14px; padding:14px 16px; font-size:15px; font-weight:800; width:100%; ${strong ? "background:#5f8a6e; color:#fff;" : "background:#eef2ee; color:#4d6a5a;"}`);
+  const card = sx("position:absolute; left:12px; right:12px; bottom:calc(14px + env(safe-area-inset-bottom)); z-index:4; padding:16px; border-radius:20px; background:rgba(255,255,255,0.94); box-shadow:0 8px 28px rgba(30,50,40,0.18); display:flex; flex-direction:column; gap:12px; animation:wRise 0.22s ease-out");
+  const pill = sx("cursor:pointer; height:36px; padding:0 14px; border-radius:999px; border:1px solid rgba(255,255,255,0.7); background:rgba(255,255,255,0.78); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); color:#3f5a4c; font-size:13px; font-weight:700; display:flex; align-items:center; gap:6px");
+
+  return (
+    <div data-walk-proto style={sx("position:fixed; inset:0; overflow:hidden; background:#e4ece6; touch-action:manipulation; user-select:none; -webkit-user-select:none")}>
+      <canvas ref={canvasRef} style={sx("position:absolute; inset:0; width:100%; height:100%; display:block")} />
+
+      {/* 머리 위 말풍선 — 위치는 장면이 매 장면 옮긴다 */}
+      <div ref={coBubble} data-walk-bubble="counselor" onClick={() => { if (phaseRef.current === "walk") runQueue(); }}
+        style={{ ...sx("position:absolute; left:0; top:0; z-index:3; pointer-events:auto; max-width:min(250px, 70vw); width:max-content; padding:8px 12px; border-radius:14px; background:rgba(255,255,255,0.96); color:#34433b; font-size:14px; line-height:1.5; font-weight:600; box-shadow:0 4px 14px rgba(0,0,0,0.18); word-break:keep-all; overflow-wrap:anywhere; margin-top:-14px"), visibility: "hidden", display: coLine || typing ? "block" : "none" }}>
+        {typing ? (
+          <span aria-label="답을 쓰는 중" style={sx("display:flex; gap:4px; padding:4px 2px")}>
+            {[0, 0.15, 0.3].map((d) => <span key={d} style={{ ...sx("width:6px; height:6px; border-radius:50%; background:#8aa596; animation:dotPulse 1.2s infinite"), animationDelay: `${d}s` }} />)}
+          </span>
+        ) : coLine}
+      </div>
+      <div ref={meBubble} data-walk-bubble="me"
+        style={{ ...sx("position:absolute; left:0; top:0; z-index:3; pointer-events:none; max-width:min(210px, 62vw); width:max-content; padding:7px 11px; border-radius:14px; background:rgba(234,241,232,0.97); color:#34433b; font-size:13.5px; line-height:1.5; font-weight:600; box-shadow:0 4px 14px rgba(0,0,0,0.16); word-break:keep-all; overflow-wrap:anywhere; margin-top:-14px"), visibility: "hidden", display: meLine ? "block" : "none" }}>
+        {meLine}
+      </div>
+
+      {/* 위 줄 */}
+      <div style={sx("position:absolute; left:12px; right:12px; top:calc(12px + env(safe-area-inset-top)); z-index:5; display:flex; align-items:center; gap:8px")}>
+        <button type="button" onClick={exit} style={pill}>‹ 나가기</button>
+        <div style={sx("flex:1; text-align:center; font-size:12.5px; font-weight:800; color:#4d6a5a; text-shadow:0 1px 2px rgba(255,255,255,0.7)")}>마음 산책 · 시험판</div>
+        <button type="button" onClick={() => { setSound((v) => !v); audio(); }} aria-pressed={sound} style={pill}>{sound ? "소리 켜짐" : "소리 꺼짐"}</button>
+      </div>
+      {phase === "talk" && (
+        <button type="button" onClick={() => void finish()} style={{ ...pill, position: "absolute", right: 12, top: "calc(58px + env(safe-area-inset-top))", zIndex: 5 }}>마무리하기</button>
+      )}
+
+      {/* 문 앞: 내 모습 · 벨 */}
+      {phase === "door" && (
+        <div data-walk-door style={card}>
+          <div style={sx("display:flex; justify-content:space-between; align-items:baseline")}>
+            <div style={sx(`font-size:15px; font-weight:800; color:${INK}`)}>거울 앞에서 내 모습을 골라요</div>
+            {visits > 0 && <div style={sx("font-size:12px; color:#7a9488; font-weight:700")}>마음 조약돌 {visits}개</div>}
+          </div>
+          <div style={sx("display:flex; gap:6px; justify-content:space-between")}>
+            {AVATARS.map((a) => {
+              const on = a.id === me;
+              return (
+                <button key={a.id} type="button" onClick={() => setMe(a.id)} aria-pressed={on} aria-label={`내 모습 ${a.name} · ${a.hint}`}
+                  style={{ ...sx("cursor:pointer; flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; gap:3px; padding:5px 0; border-radius:12px; border:1.5px solid transparent; background:transparent"), borderColor: on ? "#5f8a6e" : "transparent", background: on ? "#eef5ef" : "transparent" }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={avatarSrc(a.id)} alt="" width={40} height={40} style={sx("border-radius:50%; object-fit:cover")} />
+                  <span style={sx("font-size:11px; font-weight:700; color:#4d6a5a")}>{a.name}</span>
+                </button>
+              );
+            })}
+          </div>
+          <button type="button" onClick={() => void ringBell()} style={btn(true)}>벨 누르기</button>
+          <div style={sx("font-size:11.5px; color:#8aa596; text-align:center; line-height:1.5")}>0단계 그레이박스 — 상자로 만든 숲에서 흐름과 크기를 보는 시험판이에요. 대화는 저장되지 않아요.</div>
+        </div>
+      )}
+
+      {/* 갈림길 */}
+      {phase === "choose" && (
+        <div data-walk-choose style={card}>
+          <div style={sx(`font-size:15px; font-weight:800; color:${INK}`)}>어느 길로 걸을까요?</div>
+          <div style={sx("display:grid; grid-template-columns:1fr 1fr; gap:8px")}>
+            {BACKGROUNDS.map((b) => {
+              const on = bg === b.id;
+              return (
+                <button key={b.id} type="button" disabled={!b.ready} onClick={() => setBg(b.id)} aria-pressed={on}
+                  style={{ ...sx("cursor:pointer; text-align:left; padding:10px 12px; border-radius:14px; border:1.5px solid #dde6df; background:#f7faf7; display:flex; flex-direction:column; gap:3px"), borderColor: on ? "#5f8a6e" : "#dde6df", background: on ? "#eef5ef" : "#f7faf7", opacity: b.ready ? 1 : 0.5, cursor: b.ready ? "pointer" : "default" }}>
+                  <span style={sx(`font-size:14px; font-weight:800; color:${INK}`)}>{b.name}{!b.ready && <span style={sx("font-size:10.5px; font-weight:700; color:#8aa596; margin-left:6px")}>준비 중</span>}</span>
+                  <span style={sx("font-size:11.5px; color:#7a9488; line-height:1.4")}>{b.mood}</span>
+                </button>
+              );
+            })}
+          </div>
+          <button type="button" disabled={bg !== "forest"} onClick={walkOn} style={{ ...btn(true), opacity: bg === "forest" ? 1 : 0.45 }}>이 길로 걷기</button>
+        </div>
+      )}
+
+      {/* 상담사 고르기(처음 한 번) */}
+      {phase === "pick" && (
+        <div data-walk-pick style={card}>
+          <div style={sx(`font-size:15px; font-weight:800; color:${INK}`)}>누구와 걸을까요?</div>
+          <div style={sx("font-size:12px; color:#7a9488; margin-top:-6px")}>한 번 고르면 다음에도 같은 분과 걸어요.</div>
+          <div style={sx("display:grid; grid-template-columns:repeat(3, 1fr); gap:8px")}>
+            {counselorChoices(me).map((id) => {
+              const a = avatarOf(id)!;
+              return (
+                <button key={id} type="button" onClick={() => void pick(id)} aria-label={`${a.name} · ${a.hint}`}
+                  style={sx("cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:4px; padding:8px 4px; border-radius:14px; border:1.5px solid #dde6df; background:#f7faf7")}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={avatarSrc(id)} alt="" width={52} height={52} style={sx("border-radius:50%; object-fit:cover")} />
+                  <span style={sx(`font-size:13px; font-weight:800; color:${INK}`)}>{a.name}</span>
+                  <span style={sx("font-size:10.5px; color:#8aa596")}>{a.hint}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {phase === "meet" && metDone && (
+        <div style={{ ...card, padding: 12 }}>
+          <button type="button" onClick={() => void startWalk()} style={btn(true)}>같이 걷기</button>
+        </div>
+      )}
+
+      {/* 앉아서 대화 */}
+      {phase === "talk" && (
+        <div style={sx("position:absolute; left:12px; right:12px; bottom:calc(14px + env(safe-area-inset-bottom)); z-index:4; display:flex; flex-direction:column; gap:8px")}>
+          {risk && (
+            <div role="alert" style={sx("padding:12px 13px; border-radius:14px; background:#fdf2f0; border:1px solid #f5bfae; font-size:12.5px; color:#7a3b2e; line-height:1.6; white-space:pre-line")}>
+              {RISK_REPLY[1]}
+              <div style={sx("text-align:right; margin-top:4px")}><button type="button" onClick={() => setRisk(false)} style={sx("cursor:pointer; border:none; background:transparent; color:#a1614f; font-weight:700; font-size:12px")}>닫기</button></div>
+            </div>
+          )}
+          <div style={sx("display:flex; gap:8px; align-items:center")}>
+            <input value={text} maxLength={1000} enterKeyHint="send" placeholder={`${nameOf(counselor ?? "noeul")}에게 이야기하기`} aria-label="이야기 쓰기"
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }}
+              style={sx("flex:1; min-width:0; box-sizing:border-box; height:46px; padding:0 16px; border-radius:999px; border:1px solid #d5e0d8; background:rgba(255,255,255,0.95); color:#2f4a3e; font-size:16px; outline:none")} />
+            <button type="button" onClick={() => void send()} disabled={!text.trim() || typing} aria-label="보내기"
+              style={{ ...sx("flex:none; cursor:pointer; width:46px; height:46px; border-radius:50%; border:none; display:flex; align-items:center; justify-content:center"), background: text.trim() && !typing ? "#5f8a6e" : "#b9c9be" }}>
+              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5 19.5 5l-4.6 15-3.4-6.1L4 12.5Z" fill="#fff" /></svg>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {confirmExit && (
+        <div style={sx("position:absolute; inset:0; z-index:8; display:flex; align-items:center; justify-content:center; background:rgba(20,30,25,0.35)")}>
+          <div role="dialog" aria-label="나가기" style={sx("width:min(300px, 84vw); padding:18px; border-radius:18px; background:#fff; display:flex; flex-direction:column; gap:12px")}>
+            <div style={sx(`font-size:15px; font-weight:800; color:${INK}; text-align:center`)}>오늘은 여기까지 할까요?</div>
+            <div style={sx("display:flex; gap:8px")}>
+              <button type="button" onClick={() => setConfirmExit(false)} style={btn(false)}>더 있을게요</button>
+              <button type="button" onClick={() => { setConfirmExit(false); void whiteOut(() => backToDoor(false)); }} style={btn(true)}>나가기</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div aria-hidden style={{ ...sx("position:absolute; inset:0; z-index:9; background:#fffef8; pointer-events:none"), opacity: flash ? 1 : 0, transition: `opacity ${FADE_MS}ms ease` }} />
+    </div>
+  );
+}
