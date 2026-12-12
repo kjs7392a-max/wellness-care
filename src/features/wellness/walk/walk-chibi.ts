@@ -24,7 +24,74 @@ export function toonGradient(): THREE.DataTexture {
 }
 export const toon = (color: THREE.ColorRepresentation) => new THREE.MeshToonMaterial({ color, gradientMap: toonGradient() });
 
-const OUTLINE = new THREE.MeshBasicMaterial({ color: 0x3a2f2a, side: THREE.BackSide });
+let softMap: THREE.DataTexture | null = null;
+/** 피부용 부드러운 명암(그림자가 옅고 단계가 촘촘) — 2026-12-12 사용자 "얼굴을 더 부드럽고 자연스럽게" */
+function softGradient(): THREE.DataTexture {
+  if (softMap) return softMap;
+  const v = [176, 204, 226, 242, 252, 255], d = new Uint8Array(v.flatMap((x) => [x, x, x, 255]));
+  softMap = new THREE.DataTexture(d, v.length, 1, THREE.RGBAFormat);
+  softMap.minFilter = THREE.LinearFilter; softMap.magFilter = THREE.LinearFilter; softMap.needsUpdate = true;
+  return softMap;
+}
+
+// 외곽선 — 검정 대신 따뜻한 갈색 · 얇게(얼굴은 더 얇게)
+const OUTLINE = new THREE.MeshBasicMaterial({ color: 0x6a4e40, side: THREE.BackSide });
+
+/**
+ * 얼굴 그림(캔버스) — 눈(두 개의 반짝임 · 위 눈꺼풀 선 · 여성은 속눈썹 끝) · 눈썹 · 코 · 볼터치 · 입.
+ * 머리 앞쪽 구면 조각에 입힌다(FACE_PHI·FACE_THETA 범위가 캔버스 전체). 상태 4가지: 눈 뜸/감음 × 입 다묾/벌림.
+ */
+const FACE_W = 640, FACE_H = 400;
+const FACE_PHI = 2.0, FACE_THETA0 = 0.95, FACE_THETA = 1.25;
+function faceCanvas(o: { closed: boolean; open: boolean; female: boolean; brow: string }): HTMLCanvasElement {
+  const c = document.createElement("canvas"); c.width = FACE_W; c.height = FACE_H;
+  const g = c.getContext("2d")!;
+  // 볼터치(부드러운 번짐)
+  for (const x of [104, 536]) {
+    const r = g.createRadialGradient(x, 308, 2, x, 308, 42);
+    r.addColorStop(0, "rgba(255,132,132,0.45)"); r.addColorStop(1, "rgba(255,132,132,0)");
+    g.fillStyle = r; g.beginPath(); g.ellipse(x, 308, 48, 36, 0, 0, Math.PI * 2); g.fill();
+  }
+  // 눈썹 — 둥근 붓 자국
+  g.strokeStyle = o.brow; g.globalAlpha = 0.78; g.lineCap = "round"; g.lineWidth = 8;
+  for (const x of [192, 448]) {
+    g.beginPath(); g.moveTo(x - 26, 150); g.quadraticCurveTo(x, 135, x + 26, 147); g.stroke();
+  }
+  g.globalAlpha = 1;
+  // 코 — 아주 옅은 점
+  g.fillStyle = "rgba(170,95,75,0.28)"; g.beginPath(); g.ellipse(320, 290, 6, 4.5, 0, 0, Math.PI * 2); g.fill();
+  // 눈
+  for (const [x, outer] of [[192, -1], [448, 1]] as const) {
+    const y = 240;
+    if (o.closed) {
+      g.strokeStyle = "#3b2a24"; g.lineWidth = 7; g.lineCap = "round";
+      g.beginPath(); g.moveTo(x - 34, y + 2); g.quadraticCurveTo(x, y + 24, x + 34, y + 2); g.stroke();
+      continue;
+    }
+    const iris = g.createLinearGradient(0, y - 50, 0, y + 50);
+    iris.addColorStop(0, "#1f1512"); iris.addColorStop(0.5, "#38241e"); iris.addColorStop(1, "#8a5c45");
+    g.fillStyle = iris; g.beginPath(); g.ellipse(x, y, 39, 49, 0, 0, Math.PI * 2); g.fill();
+    // 반짝임 — 큰 것 위, 작은 것 아래
+    g.fillStyle = "rgba(255,255,255,0.97)"; g.beginPath(); g.ellipse(x - 13, y - 19, 14, 15, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "rgba(255,255,255,0.82)"; g.beginPath(); g.arc(x + 14, y + 19, 6.5, 0, Math.PI * 2); g.fill();
+    // 위 눈꺼풀 선(+ 여성은 바깥 끝 속눈썹)
+    g.strokeStyle = "#2b1d18"; g.lineWidth = 7; g.lineCap = "round";
+    g.beginPath(); g.ellipse(x, y + 3, 42, 52, 0, Math.PI * 1.13, Math.PI * 1.87); g.stroke();
+    if (o.female) {
+      g.lineWidth = 5; g.beginPath();
+      g.moveTo(x + outer * 37, y - 26); g.quadraticCurveTo(x + outer * 49, y - 34, x + outer * 53, y - 43); g.stroke();
+    }
+  }
+  // 입
+  if (o.open) {
+    g.fillStyle = "#7d3832"; g.beginPath(); g.ellipse(320, 336, 15, 11, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#e58a8a"; g.beginPath(); g.ellipse(320, 342, 9, 5, 0, 0, Math.PI * 2); g.fill();
+  } else {
+    g.strokeStyle = "#8a4a42"; g.lineWidth = 5; g.lineCap = "round";
+    g.beginPath(); g.moveTo(305, 330); g.quadraticCurveTo(320, 342, 335, 330); g.stroke();
+  }
+  return c;
+}
 
 export interface ChibiPose {
   /** 걷는 중(0~1로 부드럽게 바뀐다) */
@@ -42,8 +109,9 @@ export class Chibi {
   private hipL = new THREE.Group(); private hipR = new THREE.Group();
   private kneeL = new THREE.Group(); private kneeR = new THREE.Group();
   private armL = new THREE.Group(); private armR = new THREE.Group();
-  private eyes: THREE.Mesh[] = [];
-  private mouth!: THREE.Mesh;
+  private faceTex: THREE.CanvasTexture[] = [];
+  private faceMat!: THREE.MeshToonMaterial;
+  private faceK = 0;
   private mats: THREE.Material[] = [];
   private geos: THREE.BufferGeometry[] = [];
   private phase = 0; private walkW = 0; private sitW = 0; private t = 0;
@@ -61,8 +129,10 @@ export class Chibi {
       if (outline) { const o = new THREE.Mesh(geo, OUTLINE); o.scale.setScalar(k); me.add(o); }
       return me;
     };
-    const skin = m(def.skin), hairC = new THREE.Color(def.hair);
+    const skin = new THREE.MeshToonMaterial({ color: def.skin, gradientMap: softGradient() }); this.mats.push(skin);
+    const hairC = new THREE.Color(def.hair);
     if (def.gray) hairC.lerp(new THREE.Color(def.gray), def.id === "baram" ? 0.55 : 0.3);
+    hairC.lerp(new THREE.Color(0x6a4a36), 0.2); // 새까만 머리는 딱딱해 보여 살짝 갈색 쪽으로
     const hair = m(hairC), shirt = m(def.shirt), inner = m(def.inner), pants = m(def.pants), shoe = m(0x4a3b33);
 
     this.root.add(this.body);
@@ -95,29 +165,25 @@ export class Chibi {
     // ---- 머리(목 0.68 · 머리 지름 0.54) ----
     this.head.position.y = 0.68; this.body.add(this.head);
     const HR = 0.27, hc = new THREE.Vector3(0, 0.25, 0);
-    const skull = mesh(g(new THREE.SphereGeometry(HR, 28, 20)), skin, true, 1.03); skull.position.copy(hc); skull.scale.set(1.02, 0.96, 0.95); this.head.add(skull);
+    const face = new THREE.Group(); face.position.copy(hc); face.scale.set(1.03, 0.96, 0.96); this.head.add(face);
+    const skull = mesh(g(new THREE.SphereGeometry(HR, 40, 28)), skin, true, 1.018); face.add(skull);
+    // 얼굴 그림 조각(머리보다 아주 조금 바깥) — 눈·눈썹·코·볼·입
+    const brow = "#" + new THREE.Color(def.hair).lerp(new THREE.Color(def.skin), 0.15).getHexString();
+    this.faceTex = [false, true].flatMap((open) => [false, true].map((closed) => {
+      const t = new THREE.CanvasTexture(faceCanvas({ closed, open, female: def.gender === "f", brow }));
+      t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+    })); // [뜸·다묾, 감음·다묾, 뜸·벌림, 감음·벌림]
+    this.faceMat = new THREE.MeshToonMaterial({ map: this.faceTex[0], transparent: true, gradientMap: softGradient(), polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false });
+    this.mats.push(this.faceMat);
+    const facePatch = new THREE.Mesh(g(new THREE.SphereGeometry(HR * 1.004, 40, 24, Math.PI / 2 - FACE_PHI / 2, FACE_PHI, FACE_THETA0, FACE_THETA)), this.faceMat);
+    face.add(facePatch);
     for (const x of [-1, 1]) {
       const ear = mesh(g(new THREE.SphereGeometry(0.05, 10, 8)), skin); ear.scale.set(0.55, 0.85, 0.6); ear.position.set(x * 0.268, 0.23, 0); this.head.add(ear);
     }
-    // 눈(깜빡인다) · 반짝임 · 볼터치 · 입
-    const eyeMat = m(0x2a211d), white = new THREE.MeshBasicMaterial({ color: 0xffffff }); this.mats.push(white);
-    const eyeGeo = g(new THREE.SphereGeometry(0.036, 14, 10)), hiGeo = g(new THREE.SphereGeometry(0.012, 8, 6));
-    for (const x of [-1, 1]) {
-      const e = new THREE.Mesh(eyeGeo, eyeMat); e.scale.set(0.85, 1.25, 0.5); e.position.set(x * 0.095, 0.235, 0.247); this.head.add(e); this.eyes.push(e);
-      const hi = new THREE.Mesh(hiGeo, white); hi.position.set(0.012, 0.016, 0.03); e.add(hi);
-      const brow = new THREE.Mesh(g(new THREE.CapsuleGeometry(0.008, 0.045, 3, 6)), hair); brow.rotation.z = Math.PI / 2 + x * 0.12; brow.position.set(x * 0.097, 0.315, 0.245); this.head.add(brow);
-    }
-    const blushMat = new THREE.MeshBasicMaterial({ color: 0xff8f8f, transparent: true, opacity: 0.38, depthWrite: false }); this.mats.push(blushMat);
-    for (const x of [-1, 1]) {
-      const b = new THREE.Mesh(g(new THREE.CircleGeometry(0.038, 16)), blushMat);
-      b.position.set(x * 0.158, 0.165, 0.222); b.rotation.y = x * 0.6; this.head.add(b);
-    }
-    this.mouth = new THREE.Mesh(g(new THREE.TorusGeometry(0.026, 0.0075, 6, 12, Math.PI)), m(0x8a3f3a));
-    this.mouth.rotation.z = Math.PI; this.mouth.position.set(0, 0.155, 0.262); this.head.add(this.mouth);
     if (def.glasses) {
       const gm = m(0x3b3330);
-      for (const x of [-1, 1]) { const r = new THREE.Mesh(g(new THREE.TorusGeometry(0.05, 0.0065, 6, 20)), gm); r.position.set(x * 0.095, 0.235, 0.268); this.head.add(r); }
-      const br = new THREE.Mesh(g(new THREE.CylinderGeometry(0.005, 0.005, 0.09, 5)), gm); br.rotation.z = Math.PI / 2; br.position.set(0, 0.245, 0.272); this.head.add(br);
+      for (const x of [-1, 1]) { const r = new THREE.Mesh(g(new THREE.TorusGeometry(0.058, 0.006, 6, 24)), gm); r.position.set(x * 0.106, 0.214, 0.268); r.rotation.y = x * 0.2; this.head.add(r); }
+      const br = new THREE.Mesh(g(new THREE.CylinderGeometry(0.005, 0.005, 0.07, 5)), gm); br.rotation.z = Math.PI / 2; br.position.set(0, 0.222, 0.276); this.head.add(br);
     }
     this.buildHair(HAIR_OF[def.id] ?? "short", hair, hc, HR, mesh, g);
     this.root.traverse((o) => { o.frustumCulled = true; });
@@ -129,13 +195,19 @@ export class Chibi {
     const long = style === "long", bob = style === "bob" || style === "shortBob";
     // 정수리 덮개(뒤로 더 내려온다)
     const cap = mesh(g(new THREE.SphereGeometry(HR * 1.07, 28, 18, 0, Math.PI * 2, 0, Math.PI * (bob ? 0.62 : long ? 0.6 : 0.5))), hair, true, 1.03);
-    cap.position.copy(hc).add(new THREE.Vector3(0, 0.02, -0.02)); cap.rotation.x = -0.32; this.head.add(cap);
-    // 앞머리
-    const bangs = mesh(g(new THREE.SphereGeometry(1, 16, 10)), hair);
-    bangs.scale.set(style === "crop" ? 0.21 : 0.25, style === "crop" ? 0.06 : 0.085, 0.12);
-    bangs.position.copy(hc).add(new THREE.Vector3(style === "sidePart" ? 0.04 : 0, 0.13, 0.17)); bangs.rotation.x = 0.55;
-    if (style === "sidePart") bangs.rotation.z = -0.25;
-    this.head.add(bangs);
+    cap.position.copy(hc).add(new THREE.Vector3(0, 0.02, -0.025)); cap.rotation.x = -0.46; this.head.add(cap);
+    // 앞머리 — 갈래 셋(덩어리 하나보다 자연스럽다) · 이마 곡면을 따라 기울인다
+    const tuft = g(new THREE.SphereGeometry(1, 18, 12));
+    const short = style === "crop" || style === "short", part = style === "sidePart" ? 0.05 : 0;
+    const tufts: [number, number, number][] = style === "sidePart" ? [[-0.12, 0.1, 0.11], [-0.01, 0.12, 0.1], [0.12, 0.08, 0.085]] : [[-0.115, 0.095, 0.1], [0, 0.115, 0.105], [0.115, 0.095, 0.1]];
+    for (const [x, sx, len] of tufts) {
+      const b = mesh(tuft, hair);
+      const yy = short ? 0.2 : 0.18;
+      b.scale.set(sx, (short ? 0.55 : 0.85) * len * 0.75, 0.07);
+      b.position.copy(hc).add(new THREE.Vector3(x + part, yy, Math.sqrt(Math.max(0, (HR * 1.02) ** 2 - x * x - yy * yy)) - 0.025));
+      b.rotation.set(0.62, x * 1.6, -x * 1.5 - (style === "sidePart" ? 0.2 : 0));
+      this.head.add(b);
+    }
     if (long) {
       const back = mesh(g(new THREE.CapsuleGeometry(0.19, 0.22, 6, 14)), hair, true, 1.03);
       back.scale.set(1.3, 1, 0.55); back.position.copy(hc).add(new THREE.Vector3(0, -0.2, -0.13)); this.head.add(back);
@@ -186,9 +258,9 @@ export class Chibi {
     this.blinkIn -= dt;
     if (this.blinkIn <= 0) { this.blinkT = 0.13; this.blinkIn = 2.2 + Math.random() * 3.2; }
     if (this.blinkT > 0) this.blinkT -= dt;
-    for (const e of this.eyes) e.scale.y = this.blinkT > 0 ? 0.15 : 1.25;
-    // 입
-    this.mouth.scale.y = p.talking ? 1 + Math.abs(Math.sin(this.t * 13)) * 1.6 : 1;
+    // 얼굴 그림: 눈(뜸/감음) × 입(다묾/벌림 — 말하는 동안 번갈아)
+    const k = (this.blinkT > 0 ? 1 : 0) + (p.talking && Math.sin(this.t * 13) > 0 ? 2 : 0);
+    if (k !== this.faceK) { this.faceK = k; this.faceMat.map = this.faceTex[k]; }
   }
 
   /** 머리 꼭대기(세계 좌표) — 말풍선 자리 */
@@ -199,6 +271,7 @@ export class Chibi {
   dispose() {
     this.root.removeFromParent();
     for (const m of this.mats) m.dispose();
+    for (const t of this.faceTex) t.dispose();
     for (const g of this.geos) g.dispose();
   }
 }
