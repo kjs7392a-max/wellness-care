@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import Anthropic from "@anthropic-ai/sdk";
+import { anthropicDialogue, safetyOf } from "./dialogue-anthropic";
 import type { Turn } from "./chat-store";
 import { parseObservation, selectPlan, type Observation } from "./dialogue-state";
 import { replyIssues, runDialogue, type DialogueTransport } from "./dialogue-engine";
@@ -145,5 +147,47 @@ describe("분리된 생성 경로", () => {
     await expect(runDialogue(transport, turns, "peer", 11)).rejects.toThrow("observation-validation-failed");
     expect(transport.observe).toHaveBeenCalledTimes(2);
     expect(transport.write).not.toHaveBeenCalled();
+  });
+});
+
+describe("빠른 관찰 + 안전 신호면 강한 모델로 다시 관찰(escalate)", () => {
+  const msg = (level: string) => ({ content: [{ type: "text", text: JSON.stringify({ safety: { level } }) }], stop_reason: "end_turn" });
+  const apiWith = (...levels: string[]) => { // escalate 없는 기본 경로용
+    const create = vi.fn();
+    for (const l of levels) create.mockResolvedValueOnce(l === "broken" ? { content: [{ type: "text", text: "{" }], stop_reason: "end_turn" } : msg(l));
+    return { api: { messages: { create } } as unknown as Anthropic, create };
+  };
+  const models = { observe: "fast", write: "strong", escalate: "strong" };
+  /** 강한 모델은 처음부터 같이 띄운다 — 호출 순서: strong, fast */
+  const apiBoth = (fast: string, strong: string) => {
+    const create = vi.fn((params: { model: string }, opts: { signal?: AbortSignal }) => {
+      const level = params.model === "fast" ? fast : strong;
+      if (level === "broken") return Promise.resolve({ content: [{ type: "text", text: "{" }], stop_reason: "end_turn" });
+      if (level === "fail") return Promise.reject(new Error("down"));
+      return new Promise((res, rej) => {
+        const t = setTimeout(() => res(msg(level)), params.model === "fast" ? 1 : 20);
+        opts.signal?.addEventListener("abort", () => { clearTimeout(t); rej(new Anthropic.APIUserAbortError()); });
+      });
+    });
+    return { api: { messages: { create } } as unknown as Anthropic, create };
+  };
+  it("평범한 대화(none)는 빠른 관찰을 쓰고 강한 관찰은 취소한다", async () => {
+    const { api, create } = apiBoth("none", "urgent");
+    const d = await anthropicDialogue(api, models).observe("sys", [{ role: "me", text: "피곤해요" }]);
+    expect(create.mock.calls.map((c) => c[0].model).sort()).toEqual(["fast", "strong"]);
+    expect(safetyOf(d.text)).toBe("none");
+    const strongOpts = create.mock.calls.find((c) => c[0].model === "strong")![1];
+    expect(strongOpts.signal?.aborted).toBe(true);
+  });
+  it.each(["check", "urgent", "broken", "fail"])("빠른 관찰이 %s 이면 강한 모델의 판단을 쓴다", async (first) => {
+    const { api } = apiBoth(first, "urgent");
+    const d = await anthropicDialogue(api, models).observe("sys", [{ role: "me", text: "…" }]);
+    expect(safetyOf(d.text)).toBe("urgent");
+  });
+  it("escalate 가 없으면(운영 기본) 한 번만 관찰한다", async () => {
+    const { api, create } = apiWith("check");
+    await anthropicDialogue(api).observe("sys", [{ role: "me", text: "…" }]);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create.mock.calls[0][0].model).toBe("claude-sonnet-5");
   });
 });

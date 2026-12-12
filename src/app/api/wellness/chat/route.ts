@@ -3,7 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { riskLevel, RISK_REPLY } from "@/features/wellness/risk";
 import { HISTORY_LIMIT, type Turn } from "@/features/wellness/chat-store";
 import { runDialogue } from "@/features/wellness/dialogue-engine";
-import { anthropicDialogue } from "@/features/wellness/dialogue-anthropic";
+import { anthropicDialogue, DEFAULT_MODELS, FAST_SAFE_MODELS } from "@/features/wellness/dialogue-anthropic";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -32,7 +32,12 @@ export async function POST(req: Request) {
     const apiKey = process.env.ANTHROPIC_API_KEY;
     if (!apiKey) throw new Error("missing-key");
     const month = Number(new Intl.DateTimeFormat("en", { timeZone: "Asia/Seoul", month: "numeric" }).format(new Date()));
-    const result = await runDialogue(anthropicDialogue(new Anthropic({ apiKey })), [...history, { role: "me", text: message }], body.character, month);
+    // 2026-12-12 사용자 승인: 운영도 빠른 관찰(하이쿠) + 안전 신호면 소네트 판단 — 평범한 대화 9초 → 3초대, 위험 판단은 그대로(31문장 × 2회 시험).
+    // 비교 시험(프리뷰 전용): speed = "strong"(예전처럼 소네트만) | "fast"(둘 다 하이쿠)
+    const trial = process.env.VERCEL_ENV !== "production" ? body.speed : undefined;
+    const models = trial === "strong" ? DEFAULT_MODELS
+      : trial === "fast" ? { observe: "claude-haiku-5-5", write: "claude-haiku-5-5" } : FAST_SAFE_MODELS;
+    const result = await runDialogue(anthropicDialogue(new Anthropic({ apiKey }), models), [...history, { role: "me", text: message }], body.character, month);
     if ("risk" in result) return NextResponse.json({ risk: true, reply: RISK_REPLY });
     return NextResponse.json({ reply: result.reply });
   } catch {
