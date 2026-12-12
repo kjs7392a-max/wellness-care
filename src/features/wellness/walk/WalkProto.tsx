@@ -75,6 +75,8 @@ export default function WalkProto() {
   const [confirmExit, setConfirmExit] = useState(false);
   const [sound, setSound] = useState(true);
   const [text, setText] = useState("");
+  /** 이 주소(프리뷰)에 AI 연결 키가 없어 서버가 fallback 을 돌려줌 — 숨기지 않고 알린다 */
+  const [noAi, setNoAi] = useState(false);
   const history = useRef<Turn[]>([]);
 
   // ---- 소리·목소리 ----
@@ -232,7 +234,8 @@ export default function WalkProto() {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ message: t, history: history.current.slice(-HISTORY_LIMIT), character: characterOf(counselorRef.current ?? "noeul") }),
       });
-      const j = (await r.json().catch(() => ({}))) as { reply?: unknown; risk?: boolean };
+      const j = (await r.json().catch(() => ({}))) as { reply?: unknown; risk?: boolean; fallback?: boolean };
+      if (j.fallback) setNoAi(true);
       if (j.risk) isRisk = true;
       else if (r.ok && typeof j.reply === "string" && j.reply.trim()) {
         reply = normalizeReply(j.reply);
@@ -371,6 +374,11 @@ export default function WalkProto() {
             <div role="alert" style={sx("padding:12px 13px; border-radius:14px; background:#fdf2f0; border:1px solid #f5bfae; font-size:12.5px; color:#7a3b2e; line-height:1.6; white-space:pre-line")}>
               {RISK_REPLY[1]}
               <div style={sx("text-align:right; margin-top:4px")}><button type="button" onClick={() => setRisk(false)} style={sx("cursor:pointer; border:none; background:transparent; color:#a1614f; font-weight:700; font-size:12px")}>닫기</button></div>
+            </div>
+          )}
+          {noAi && (
+            <div role="status" style={sx("padding:8px 12px; border-radius:12px; background:rgba(255,255,255,0.92); border:1px solid #e3d9b8; font-size:12px; color:#7a6a3a; line-height:1.5")}>
+              이 시험판 주소에는 AI 답 연결이 아직 없어 답이 오지 않아요. 흐름과 화면만 봐 주세요.
             </div>
           )}
           <div style={sx("display:flex; gap:8px; align-items:center")}>

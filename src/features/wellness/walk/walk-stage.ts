@@ -81,19 +81,33 @@ export function createWalkStage(canvas: HTMLCanvasElement, onFrame: (h: WalkHead
   }
 
   // ---- 나무(그레이박스: 원기둥 줄기 + 다면체 잎) ----
-  {
-    const spots = treeSpots(FOREST_PATH, 110);
-    const trunk = new THREE.InstancedMesh(keep(new THREE.CylinderGeometry(0.11, 0.16, 1.5, 6)), lambert(0x7d6c5a, true), spots.length);
-    const crown = new THREE.InstancedMesh(keep(new THREE.IcosahedronGeometry(1, 0)), lambert(0x6e8f69, true), spots.length);
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+  // 카메라와 사람 사이에 들어온 나무는 줄어든다(쿼터뷰에서 앞 나무가 사람을 가리지 않게 · treeK = 지금 크기 비율)
+  const spots = treeSpots(FOREST_PATH, 110);
+  const treeK = spots.map(() => 1);
+  const trunk = new THREE.InstancedMesh(keep(new THREE.CylinderGeometry(0.11, 0.16, 1.5, 6)), lambert(0x7d6c5a, true), spots.length);
+  const crown = new THREE.InstancedMesh(keep(new THREE.IcosahedronGeometry(1, 0)), lambert(0x6e8f69, true), spots.length);
+  const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
+  const setTree = (i: number, k: number) => {
+    const [x, z, s0] = spots[i], s = s0 * Math.max(0.001, k);
+    _q.identity(); _m.compose(_p.set(x, 0.75 * s, z), _q, _s.set(s, s, s)); trunk.setMatrixAt(i, _m);
+    _q.setFromAxisAngle(UP, (i * 1.7) % 6.28);
+    _m.compose(_p.set(x, 1.5 * s + 0.95 * s, z), _q, _s.set(1.15 * s, 1.45 * s, 1.15 * s)); crown.setMatrixAt(i, _m);
+  };
+  spots.forEach((_, i) => setTree(i, 1));
+  scene.add(trunk, crown);
+  /** 카메라(위)에서 보는 곳(아래) 사이 땅 위 띠 안에 있으면 가린다 */
+  const updateTrees = (dt: number, from: THREE.Vector3, to: THREE.Vector3) => {
+    const ax = from.x, az = from.z, dx = to.x - ax, dz = to.z - az, len2 = dx * dx + dz * dz || 1;
+    let dirty = false;
     spots.forEach(([x, z, s], i) => {
-      m.compose(new THREE.Vector3(x, 0.75 * s, z), q, sc.set(s, s, s)); trunk.setMatrixAt(i, m);
-      q.setFromAxisAngle(UP, (i * 1.7) % 6.28);
-      m.compose(new THREE.Vector3(x, 1.5 * s + 0.95 * s, z), q, sc.set(1.15 * s, 1.45 * s, 1.15 * s)); crown.setMatrixAt(i, m);
-      q.identity();
+      const t = ((x - ax) * dx + (z - az) * dz) / len2;
+      const d = Math.hypot(x - (ax + t * dx), z - (az + t * dz));
+      const hide = t > -0.15 && t < 0.92 && d < 1.25 * s + 0.6;
+      const want = hide ? 0 : 1, k = treeK[i] + (want - treeK[i]) * Math.min(1, dt * 6);
+      if (Math.abs(k - treeK[i]) > 0.002) { treeK[i] = k; setTree(i, k); dirty = true; }
     });
-    scene.add(trunk, crown);
-  }
+    if (dirty) { trunk.instanceMatrix.needsUpdate = true; crown.instanceMatrix.needsUpdate = true; }
+  };
 
   // ---- 갈림길 표지판(시작점 왼쪽) ----
   const T0 = tanAt(0), N0 = leftOf(T0), START = pathAt(0);
@@ -106,7 +120,7 @@ export function createWalkStage(canvas: HTMLCanvasElement, onFrame: (h: WalkHead
   };
   {
     const sign = new THREE.Group();
-    sign.position.copy(START).addScaledVector(N0, 1.5).addScaledVector(T0, 0.8);
+    sign.position.copy(START).addScaledVector(N0, 2.5).addScaledVector(T0, 0.3); // 상담사가 서는 자리(왼쪽 0.85m)와 겹치지 않게
     const post = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.06, 0.07, 2.3, 8)), lambert(0x8a7560));
     post.position.y = 1.15; sign.add(post);
     const boardGeo = keep(new THREE.BoxGeometry(0.95, 0.24, 0.04));
@@ -133,7 +147,7 @@ export function createWalkStage(canvas: HTMLCanvasElement, onFrame: (h: WalkHead
     for (const x of [-0.75, 0.75]) { const l = new THREE.Mesh(legGeo, wood); l.position.set(x, 0.225, 0); bench.add(l); }
     scene.add(bench);
     const pond = new THREE.Mesh(keep(new THREE.CircleGeometry(2.9, 28)), lambert(0x8fb2c2));
-    pond.rotation.x = -Math.PI / 2; pond.position.copy(E).addScaledVector(NE, -4.6).addScaledVector(TE, 1.2); pond.position.y = 0.02;
+    pond.rotation.x = -Math.PI / 2; pond.position.copy(E).addScaledVector(NE, -3.6).addScaledVector(TE, 6.5); pond.position.y = 0.02;
     scene.add(pond);
     const reedGeo = keep(new THREE.ConeGeometry(0.05, 0.9, 5)), reed = lambert(0x7f9a62, true);
     for (let i = 0; i < 9; i++) {
@@ -373,6 +387,7 @@ export function createWalkStage(canvas: HTMLCanvasElement, onFrame: (h: WalkHead
     const [dp, dl] = desired(), k = 1 - Math.exp(-dt * 2.4);
     camPos.lerp(dp, k); camLook.lerp(dl, k);
     cam.position.copy(camPos); cam.lookAt(camLook);
+    if (camMode !== "door") updateTrees(dt, camPos, camLook);
     renderer.render(scene, cam);
     onFrame({ me: project(me?.headPt() ?? null), counselor: project(co?.headPt() ?? null) });
   };
@@ -415,7 +430,7 @@ export function createWalkStage(canvas: HTMLCanvasElement, onFrame: (h: WalkHead
     async sit() {
       if (!me || !co) return;
       camMode = "bench";
-      const front = BENCH.clone().addScaledVector(NE, -0.36);
+      const front = BENCH.clone().addScaledVector(NE, -0.28);
       await Promise.all([me.goTo(front.clone().addScaledVector(TE, 0.42)), co.goTo(front.clone().addScaledVector(TE, -0.42))]);
       await Promise.all([me.turnTo(SIT_YAW), co.turnTo(SIT_YAW)]);
       await Promise.all([me.sit(), co.sit()]);
