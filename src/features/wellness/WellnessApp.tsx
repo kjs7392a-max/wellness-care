@@ -155,7 +155,7 @@ interface State {
   /** 나의 기록에서 보고 있는 달(기본 = 이번 달). 화살표로 첫 기록 달까지. */
   recMonth: YearMonth;
   riskShown: boolean;
-  /** 「오늘, 어떤 하루였나요?」 상대. 바꾸면 대화가 새로 시작된다. */
+  /** 「전문가가 만든 AI 상담 챗봇 로봇」 상대. 바꾸면 대화가 새로 시작된다. */
   character: CharacterId;
   /** 아바타 이미지를 못 읽은 캐릭터(파일 아직 없음) — 글자 아바타로 대신 그린다 */
   avatarMissing: Partial<Record<CharacterId, boolean>>;
@@ -986,18 +986,18 @@ export default function WellnessApp() {
           <div onClick={() => patch({ sheet: "mind" })} style={sx("cursor:pointer; display:flex; align-items:center; gap:14px")}>
             <div style={sx(`width:50px; height:50px; flex:none; border-radius:50%; overflow:hidden; background:url(${IMG}/icon-mind.png) center/cover`)} />
             <div style={sx("flex:1; min-width:0; display:flex; flex-direction:column; gap:4px")}>
-              <div style={sx("font-size:16px; font-weight:700; color:#4a3f80")}>마음 건강 케어</div>
+              <div style={sx("font-size:16px; font-weight:700; color:#4a3f80; line-height:1.5; word-break:keep-all; text-wrap:pretty")}>정신과 전문의와 임상심리사가 만든 마음 건강 케어</div>
               <div style={sx("font-size:12.5px; color:#5f5397; line-height:1.55; text-wrap:pretty; word-break:keep-all")}>마음건강을 위한 짧은 대화와 마음카드</div>
             </div>
             <div style={sx("flex:none; font-size:17px; color:#8a7cd0")}>↗</div>
           </div>
-          {/* 2026-09-21 사용자 지시: 둘 — 「오늘, 어떤 하루였나요?」= 대화(상대 고르기 = 마음 건강 시트) · 「오늘의 마음카드」= 그림 고르기로 바로.
+          {/* 2026-09-21 사용자 지시: 둘 — 「전문가가 만든 AI 상담 챗봇 로봇」= 대화(상대 고르기 = 마음 건강 시트) · 「오늘의 마음카드」= 그림 고르기로 바로.
               2026-09-22 사용자 "구분이 겹쳐 보인다"(실측 겹침은 없었다 — 8px 간격에 같은 색·굵기라 한 덩어리로 읽혔다)
               → 나란한 칩을 버리고 **세로 두 줄**(디렉팅 탭 줄과 같은 모양: 아이콘 · 이름+한 줄 설명 · ›).
               🚫 다시 가로 두 칸으로 되돌리지 말 것(가드). */}
           <div style={sx("display:flex; flex-direction:column; gap:10px")}>
             {[
-              { id: "talk", emoji: "💬", label: "오늘, 어떤 하루였나요?", hint: "말이나 글로 편하게 · 답은 글로 와요", go: () => patch({ sheet: "mind" }) },
+              { id: "talk", emoji: "💬", label: "전문가가 만든 AI 상담 챗봇 로봇", hint: "말이나 글로 편하게 · 답은 글로 와요", go: () => patch({ sheet: "mind" }) },
               { id: "card", emoji: "🎨", label: "오늘의 마음카드", hint: "그림 속 장면으로 마음을 돌아보고 나에게 맞는 쉼 찾기", go: () => patch({ sheet: "picture" }) },
               // 2026-11-08 사용자 지시: 불당·교회·성당·명상룸 영상 공간 — 「마음 쉼터」(SpaceSheet.tsx · 규칙 space.ts).
               { id: "space", emoji: "🕯️", label: "마음 쉼터", hint: "불당 · 교회 · 성당 · 명상룸에서 잠시 머물기", go: () => patch({ sheet: "space" }) },
@@ -1020,12 +1020,10 @@ export default function WellnessApp() {
           <div onClick={() => patch({ sheet: "library" })} style={sx("cursor:pointer; display:flex; align-items:center; gap:14px")}>
             <div style={sx(`width:50px; height:50px; flex:none; border-radius:15px; overflow:hidden; background:url(${IMG}/icon-physical.png) center/cover`)} />
             <div style={sx("flex:1; min-width:0; display:flex; flex-direction:column; gap:4px")}>
-              <div style={sx("font-size:16px; font-weight:700; color:#8a4a3c")}>신체 건강 케어</div>
+              <div style={sx("font-size:16px; font-weight:700; color:#8a4a3c; line-height:1.5; word-break:keep-all; text-wrap:pretty")}>스포츠 의학 전문의가 만든 신체 건강 케어</div>
             </div>
             <div style={sx("flex:none; font-size:17px; color:#e0876c")}>↗</div>
           </div>
-          {/* 2026-09-21 사용자 지시: 부제 「신체건강을 위한 간단한 운동 · N가지」 → 누르는 칩 「더 다양한 운동 N가지를 해보세요」(→ 운동 목록). 마음 박스 칩과 같은 꼴 · 신체 색. */}
-          <div onClick={() => patch({ sheet: "library" })} style={sx("cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; text-align:center; min-height:46px; padding:10px 12px; border-radius:14px; background:#e0876c; color:#fff; font-size:13.5px; font-weight:800; letter-spacing:-0.01em; box-shadow:0 4px 12px rgba(214,130,108,0.32); word-break:keep-all; text-wrap:pretty")}>더 다양한 운동 {v.libList.length}가지를 해보세요 <span style={sx("opacity:0.85")}>›</span></div>
           <div style={sx("height:1px; background:rgba(214,130,108,0.28)")} />
           {/* 날씨 한 줄(온도·산책하기 좋은 날)은 2026-09-21 사용자 지시로 삭제. 제안 문구(daySolution)가 날씨를 이미 말한다. */}
           {/* 「신체 건강을 위한 운동 N가지 제안」(2026-09-17 사용자 지시 · N = 실제 선택지 수라 숨 고르기 단계면 1가지) — 「AI」 표기는 뺐다.
@@ -1067,6 +1065,8 @@ export default function WellnessApp() {
             </div>
           )}
           </div>
+          {/* 운동 전체 목록은 개별 제안과 안내를 읽은 다음에 보여준다. */}
+          <div onClick={() => patch({ sheet: "library" })} style={sx("cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; text-align:center; min-height:46px; padding:10px 12px; border-radius:14px; background:#e0876c; color:#fff; font-size:13.5px; font-weight:800; letter-spacing:-0.01em; box-shadow:0 4px 12px rgba(214,130,108,0.32); word-break:keep-all; text-wrap:pretty")}>더 다양한 운동 {v.libList.length}가지를 해보세요 <span style={sx("opacity:0.85")}>›</span></div>
           </div>
         </div>
 
@@ -1774,7 +1774,7 @@ export default function WellnessApp() {
       { label: "오늘 " + v.itemTitle + " 해보기", go: () => patch({ sheet: "content" }) },
     ];
     const mindActions = [
-      { label: "「오늘, 어떤 하루였나요?」에서 요즘 이야기 꺼내보기", go: () => patch({ sheet: "talk" }) },
+      { label: "「전문가가 만든 AI 상담 챗봇 로봇」에서 요즘 이야기 꺼내보기", go: () => patch({ sheet: "talk" }) },
       { label: "오늘의 마음카드로 지금 마음 확인하기", go: () => patch({ sheet: "picture" }) },
     ];
     const heavyRatio = M.pictureDays ? M.heavyDays / M.pictureDays : 0;
@@ -1933,7 +1933,7 @@ export default function WellnessApp() {
               {[
                 { k: "마음카드", v: `${M.pictureDays}일` },
                 { k: "무거운 날", v: `${M.heavyDays}일` },
-                { k: "오늘, 어떤 하루였나요?", v: `${M.chats}번` },
+                { k: "전문가가 만든 AI 상담 챗봇 로봇", v: `${M.chats}번` },
               ].map((x) => (
                 <div key={x.k} style={sx("flex:1; min-width:0; display:flex; flex-direction:column; gap:5px; padding:14px 12px; border-radius:18px; background:linear-gradient(150deg,#f3eefb 0%,#eaf3fb 100%); border:1px solid #c7c0e8")}>
                   <div style={sx("font-size:11px; font-weight:700; color:#5f5397; word-break:keep-all; text-wrap:pretty; line-height:1.35")}>{x.k}</div>
@@ -2131,15 +2131,10 @@ export default function WellnessApp() {
 
   function renderPictureTest() {
     return <MindCard value={s.mindCard}
-      allowWalk={v.parqAll && v.tier === 0 && !v.delayOn}
       onChange={(mindCard) => patch({ mindCard })}
       onComplete={(mindCard) => patch({
         mindCard, pickedToday: true,
-        // Only explicit, completed daily responses feed existing recommendations.
-        // Abstract image choices never supply an assessment or a depression score.
-        sam: typeof mindCard.mood === "number" && typeof mindCard.stress === "number"
-          ? { ...EMPTY_SAM, valence: mindCard.mood, arousal: mindCard.stress }
-          : { ...EMPTY_SAM },
+        // Picture associations are not mood, stress, or health measurements. Preserve existing SAM answers.
       })}
       onClose={() => patch({ sheet: "picture" })}
       />
@@ -2298,16 +2293,16 @@ export default function WellnessApp() {
           </div>
         </div>
 
-        {/* 「오늘, 어떤 하루였나요?」 한 섹션(2026-10-16 마음카드 분리 — 그 전엔 위·아래 두 섹션이 반씩). 세로가 모자란 폰에서만 스크롤.
+        {/* 「전문가가 만든 AI 상담 챗봇 로봇」 한 섹션(2026-10-16 마음카드 분리 — 그 전엔 위·아래 두 섹션이 반씩). 세로가 모자란 폰에서만 스크롤.
             ★ 2026-09-22 사용자 사진(폰에서 두 섹션이 겹침) — 원인은 `flex:1`(= shrink 1)이라 세로가 모자라면 박스가 내용보다
               작게 줄어드는데 넘친 내용을 자르지도 스크롤하지도 않아 아래 섹션 위로 흘러나온 것(실측 375×600 에서
               clientHeight 247 < scrollHeight 294). → **`flex:1 0 auto`** = 늘어나되 줄어들지는 않는다(기준 높이 = 내용).
             🚫 `flex:1` 로 되돌리지 말 것(가드). */}
         <div style={sx("flex:1; min-height:0; overflow-y:auto; display:flex; flex-direction:column")}>
-          {/* 「오늘, 어떤 하루였나요?」 — 상대는 여기서 그림만 보고 고른다(이름·역할 표기 없음, 사용자 지시). 누르면 그 상대와 새 대화. */}
+          {/* 「전문가가 만든 AI 상담 챗봇 로봇」 — 상대는 여기서 그림만 보고 고른다(이름·역할 표기 없음, 사용자 지시). 누르면 그 상대와 새 대화. */}
           <div style={sx("flex:1 0 auto; min-height:230px; display:flex; flex-direction:column; justify-content:center; gap:18px; padding:22px 22px 20px")}>
             <div style={sx("display:flex; flex-direction:column; gap:6px; text-align:center")}>
-              <div style={sx("font-size:18px; font-weight:800; color:#2d5c6e")}>오늘, 어떤 하루였나요?</div>
+              <div style={sx("font-size:18px; font-weight:800; color:#2d5c6e; line-height:1.5; word-break:keep-all; text-wrap:pretty")}>전문가가 만든 AI 상담 챗봇 로봇</div>
               <div style={sx("font-size:13.5px; color:#6b8c9a; line-height:1.6; text-wrap:pretty")}>일상대화를 편하게 할 수 있어요.<br />오늘 하루 선생님의 마음을 열어보세요.</div>
             </div>
             {(() => {

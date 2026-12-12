@@ -1,5 +1,7 @@
 "use client";
 
+import Village from "../village/Village";
+
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { SOUND_PREF_KEY, SPACE_ROOMS, fitRoomVideo, parseSoundPref, setVolume, spaceRoom, toggleSound, type SoundPref, type SpaceId, type SpaceRoom } from "./space";
 import { sx } from "./sx";
@@ -145,8 +147,9 @@ function savePref(p: SoundPref) {
 
 const GUEST: SpaceWho = { guest: true, loginId: "" };
 
-export function SpaceSheet({ onClose, who = GUEST }: { onClose: () => void; who?: SpaceWho }) {
+export function SpaceSheet({ onClose, who = GUEST, mapFirst = true }: { onClose: () => void; who?: SpaceWho; mapFirst?: boolean }) {
   const [roomId, setRoomId] = useState<SpaceId | null>(null);
+  const [listMode, setListMode] = useState(false);
   const together = spaceRealtimeReady();
   // 함께 머물 나(캐릭터 + 내가 지은 이름 · 2026-11-20) — 진짜는 서버(space_profiles), 기기 사본으로 먼저 보여 주고 서버로 맞춘다
   const [profile, setProfile] = useState<SpaceProfile | null>(() => (together && typeof window !== "undefined" ? loadProfileLocal(who) : null));
@@ -163,19 +166,30 @@ export function SpaceSheet({ onClose, who = GUEST }: { onClose: () => void; who?
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [together, who.guest, who.loginId]);
   const saved = (p: SpaceProfile) => { setProfile(p); setChanging(false); };
-  if (roomId) return <RoomView key={roomId} room={spaceRoom(roomId)} onBack={() => setRoomId(null)} together={together ? { who, profile, onProfile: saved } : null} />;
-  const mine = avatarOf(profile?.avatar);
-
+  // The village keeps its renderer mounted for walking through buildings and sitting in place.
   const enter = (r: SpaceRoom) => {
     if (r.sound) primeAudio();
     if (r.voiceGuide) primeSpeech();
     setRoomId(r.id);
   };
+  if (mapFirst && !listMode) return (
+    <div data-space-village style={sx("position:fixed; inset:0; z-index:1500; background:#70838b")}>
+      <Village onClose={onClose} onList={() => setListMode(true)} avatarId={profile?.avatar ?? "haneul"} active={!changing} onProfile={together ? () => setChanging(true) : undefined} />
+      {changing && <div role="dialog" aria-modal="true" aria-label="마을 캐릭터 고르기" style={sx("position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:min(360px,calc(100% - 32px)); max-height:85dvh; overflow:auto; padding:22px; border-radius:22px; background:#faf7ed; box-shadow:0 12px 80px #20372b66")}>
+        <ProfileEditor who={who} initial={profile} onSaved={saved} onCancel={() => setChanging(false)} />
+      </div>}
+    </div>
+  );
+  if (roomId) return <RoomView key={roomId} room={spaceRoom(roomId)} onBack={() => setRoomId(null)} together={together ? { who, profile, onProfile: saved } : null} />;
+  const mine = avatarOf(profile?.avatar);
+
+
 
   return (
     <div data-space-sheet style={sx("position:absolute; inset:0; background:linear-gradient(175deg,#f6f2fc 0%,#f0f7fb 100%); display:flex; flex-direction:column; animation:wFade 0.2s ease-out")}>
       <div style={sx("flex:none; display:flex; align-items:center; gap:11px; padding:48px 16px 14px; background:#fff; border-bottom:1px solid #d9d2ec")}>
         <div onClick={onClose} style={sx("cursor:pointer; flex:none; display:flex; align-items:center; justify-content:center; width:40px; height:40px; margin:-8px 0 -8px -12px; font-size:34px; line-height:1; font-weight:800; -webkit-text-stroke:1.2px #4f4390; color:#4f4390")}>‹</div>
+        {mapFirst && listMode && <button type="button" onClick={() => setListMode(false)} style={sx("border:0; border-radius:20px; padding:8px 12px; background:#e2e8d8; color:#49624b; font-size:11px; cursor:pointer")}>마을 지도</button>}
         <div style={sx("flex:1; min-width:0; display:flex; flex-direction:column; gap:2px")}>
           <div style={sx("font-size:15px; font-weight:700; color:#2d5c6e")}>🕯️ 마음 쉼터</div>
           <div style={sx("font-size:11px; color:#8ba8b3")}>불당 · 교회 · 성당 · 명상룸</div>

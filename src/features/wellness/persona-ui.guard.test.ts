@@ -134,7 +134,7 @@ describe("페이지 분할 — 홈은 오늘의 기록까지 · 케어 · 디렉
     expect(care).not.toMatch(/데일리케어/);
     expect(care).not.toMatch(/wx\.label|wx\.note|wx\.dot/);
     const mindBox = care.slice(m, p);
-    expect(mindBox).toMatch(/오늘, 어떤 하루였나요\?/);
+    expect(mindBox).toMatch(/전문가가 만든 AI 상담 챗봇 로봇/);
     expect(mindBox).toMatch(/오늘의 마음카드/);
     expect(mindBox).toMatch(/sheet: "picture"/); // 마음카드 칩은 바로 그림 고르기로
     expect(mindBox).toMatch(/sheet: "mind"/);    // 대화 칩은 상대 고르기(마음 건강 시트)로
@@ -239,8 +239,8 @@ describe("운동 제안 제목 — 요일·시각 규칙은 suggestion.ts 한 �
   });
 });
 
-// 2026-09-22 사용자 지시: 「마음과 대화」 → 「오늘, 어떤 하루였나요?」 · 캐릭터 고르고 들어간 대화 화면엔 탭 줄 없음.
-describe("마음 건강 — 이름은 「오늘, 어떤 하루였나요?」 하나 · 대화 화면엔 탭 줄 없음", () => {
+// 2026-09-22 사용자 지시: 「마음과 대화」 → 「전문가가 만든 AI 상담 챗봇 로봇」 · 캐릭터 고르고 들어간 대화 화면엔 탭 줄 없음.
+describe("마음 건강 — 이름은 「전문가가 만든 AI 상담 챗봇 로봇」 하나 · 대화 화면엔 탭 줄 없음", () => {
   it("화면 코드 어디에도 「마음과 대화」 글자가 없다", () => {
     expect(src).not.toMatch(/마음과 대화/);
   });
@@ -373,12 +373,12 @@ describe("머리줄 뒤로가기 ‹ — 크게", () => {
   });
 });
 
-// 2026-10-16 사용자 지시 — 「오늘, 어떤 하루였나요?」 화면에 마음카드가 같이 나오던 것을 따로.
+// 2026-10-16 사용자 지시 — 「전문가가 만든 AI 상담 챗봇 로봇」 화면에 마음카드가 같이 나오던 것을 따로.
 describe("마음 건강 시트 — 대화 상대 고르기만(마음카드 분리)", () => {
   const fnBody = (name: string) => { const a = src.indexOf(`function ${name}()`); return src.slice(a, src.indexOf("\n  function ", a + 10)); };
   it("renderMind 에 마음카드 섹션·그림 고르기 이동이 없다", () => {
     const body = fnBody("renderMind");
-    expect(body).toContain("오늘, 어떤 하루였나요?");
+    expect(body).toContain("전문가가 만든 AI 상담 챗봇 로봇");
     expect(body).not.toMatch(/>오늘의 마음카드</);
     expect(body).not.toContain('sheet: "picture"');
   });

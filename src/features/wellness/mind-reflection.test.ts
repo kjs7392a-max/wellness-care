@@ -1,59 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { completeMindCard, emptyMindCard, MIND_IMAGES, mindSolution, type DailyAnswer, type MindCardAnswer } from "./mind-card";
-import { mindNarrative } from "./mind-reflection";
-
-const done = (changes: Partial<MindCardAnswer> = {}) => completeMindCard({ ...emptyMindCard(() => 0.99999), images: MIND_IMAGES.map((_,i) => i < 4 ? 0 : null), mood: 4, stress: 4, energy: 2, ...changes }, new Date("2026-11-17T06:00:00Z"));
-
-describe("한 글로 읽는 마음풀이", () => {
-  it("미완료 답변에는 풀이를 만들지 않는다", () => {
-    expect(mindNarrative(emptyMindCard())).toBe("");
-    expect(mindNarrative({...done(),images:[null]})).toBe("");
-  });
-  it("좋았던 기분과 부담, 남은 힘을 한 글에 함께 반영한다", () => {
-    const reading = mindNarrative(done());
-    expect(reading).toContain("좋았던 기분과 신경 쓸 일이 많았던 하루");
-    expect(reading).toContain("남은 힘도 적은 편");
-    expect(reading).toContain("마음쉼터");
-  });
-  it("상태를 건너뛴 경우 그림으로 마음을 추측하지 않는다", () => {
-    const answer=done({mood:"skip",stress:"skip",energy:"skip"});
-    expect(mindNarrative(answer)).toContain("마음을 추측하지 않고");
-    expect(mindSolution(answer)?.destination).toBe("space");
-  });
-  it("그림에서 고른 표현만 되짚으며 활동 추천은 바꾸지 않는다", () => {
-    const a=done(), b=done({images:MIND_IMAGES.map((_,i) => i < 4 ? 5 : null)});
-    expect(mindNarrative(a)).toContain("숲길에서 ‘차분해지는 느낌’");
-    expect(mindNarrative(b)).toContain("아직 잘 모르거나 다른 느낌");
-    expect(mindSolution(a)).toEqual(mindSolution(b));
-  });
-  it("무작위 순서에서도 선택한 그림의 이름과 응답을 정확히 연결한다", () => {
-    const order=[11,5,1,8];
-    const a=done({imageOrder:order,images:MIND_IMAGES.map((_,i)=>order.includes(i)?0:null)});
-    const text=mindNarrative(a);
-    expect(text).toContain("불빛에서 ‘마음이 놓여요’");
-    expect(text).toContain("갈림길에서 ‘새로운 길이 기대돼요’");
-    expect(text).toContain("새에서 ‘가벼움’");
-    expect(text).not.toContain("숲길에서");
-  });
-  it("선택한 영향 요인만 돌아보고 미선택 설명을 덧붙이지 않는다", () => {
-    const reading=mindNarrative(done({causes:["업무","학부모와의 소통"]}));
-    expect(reading).toContain("‘업무’");
-    expect(reading).toContain("다음 업무 시간");
-    expect(reading).toContain("학부모와의 소통");
-    expect(reading).not.toContain("동료와의 관계");
-    expect(mindNarrative(done())).not.toContain("따로 고르지");
-  });
-  it("산책 안전 제한을 풀이에서도 지킨다", () => {
-    const a=done({mood:4,stress:1,energy:4});
-    expect(mindNarrative(a,true)).toContain("산책을 제안");
-    expect(mindNarrative(a,false)).not.toContain("산책을 제안");
-  });
-  it("모든 상태 조합을 소제목·목록·점수·질병 판정 없이 제공한다", () => {
-    const values: DailyAnswer[]=[1,2,3,4,5,"skip"];
-    for(const mood of values) for(const stress of values) for(const energy of values){
-      const reading=mindNarrative(done({mood,stress,energy}));
-      expect(reading.length).toBeGreaterThan(180);
-      expect(reading).not.toMatch(/\n|\d+점|등급|위험군|우울증|당신은.*유형|무의식.*뜻|오늘의 마음을 함께 읽어보면|이 제안을 고른 이유/);
-    }
-  });
+import { completeMindCard, emptyMindCard, MIND_IMAGES, type MindCardAnswer } from "./mind-card";
+import { mindNarrative, mindReading, mindReadingTitle } from "./mind-reflection";
+const done=(images:(number|null)[]=[0,1,1]):MindCardAnswer=>completeMindCard({...emptyMindCard(),images},new Date("2026-12-07T05:00:00Z"));
+describe("선택에서 마음의 욕구와 실제 디렉팅으로",()=>{
+ it("미완료·잘못된 답에는 결과를 제공하지 않는다",()=>{
+  expect(mindNarrative(emptyMindCard())).toBe("");expect(mindReading(emptyMindCard())).toBeNull();expect(mindNarrative({...done(),images:[null]})).toBe("");expect(mindReadingTitle(emptyMindCard())).toBe("나의 마음 디렉팅");
+ });
+ it("관계와 고요함은 연결과 개인 공간의 욕구로 읽고 그에 맞는 행동을 제안한다",()=>{
+  const result=mindReading(done())!;expect(result.interpretation).toContain("가까워지고 싶으면서도 나만의 공간은 지키고 싶은 마음");expect(result.interpretation).toContain("함께 있을 수 있어요");expect(result.directing).toContain("오늘은 짧게 안부만 나누고 싶어");expect(result.directing).toContain("혼자 머무는 시간");expect(mindReadingTitle(done())).toBe("함께 있되, 나의 속도로");
+ });
+ it("모든 64개 조합에서 세 답이 반영된 해석과 실천을 각각 제공한다",()=>{
+  const texts=new Set<string>(),actions=new Set<string>();for(let a=0;a<4;a++)for(let b=0;b<4;b++)for(let c=0;c<4;c++){
+   const answer=done([a,b,c]),text=mindNarrative(answer),result=mindReading(answer)!;expect(result.interpretation.length).toBeGreaterThan(150);expect(result.directing.length).toBeGreaterThan(110);expect(text).not.toMatch(/undefined|NaN|기분이 가라앉|스트레스가 많|호르몬|진단|우울증|[0-9]+점|당신은.*유형|반드시.*효과/);
+   for(const [index,choice] of [a,b,c].entries())expect(result.interpretation).toContain(MIND_IMAGES[index].choices[choice]);texts.add(text);actions.add(result.directing);
+  }expect(texts.size).toBe(64);expect(actions.size).toBe(64);
+ });
+ it("두 번째 답을 바꾸면 해석뿐 아니라 실천 방식도 달라진다",()=>{
+  const before=mindReading(done([0,0,1]))!,after=mindReading(done([0,3,1]))!;expect(before.interpretation).toContain("질서와 균형");expect(after.interpretation).toContain("생동하는 움직임");expect(after.interpretation).not.toContain("질서와 균형");expect(before.directing).not.toBe(after.directing);
+ });
+ it("활동 에너지 선택과 고요함을 동시에 골라도 모순 없이 해석한다",()=>{
+  const result=mindReading(done([3,2,1]))!;expect(result.interpretation).toContain("나아가고 싶은 마음과 잠시 안으로 돌아오고 싶은 마음");expect(result.directing).toContain("다음 한 단계까지만");
+ });
 });
