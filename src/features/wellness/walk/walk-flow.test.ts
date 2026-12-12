@@ -28,9 +28,9 @@ describe("마음 산책 흐름", () => {
     expect(c).not.toContain("bada");
     expect(c).toHaveLength(5);
   });
-  it("0단계는 숲길만 열려 있다", () => {
-    expect(BACKGROUNDS.filter((b) => b.ready).map((b) => b.id)).toEqual(["forest"]);
-    expect(BACKGROUNDS).toHaveLength(4);
+  it("배경 넷이 모두 열려 있고, 목적지가 보일 때 하는 말이 저마다 있다", () => {
+    expect(BACKGROUNDS.filter((b) => b.ready).map((b) => b.id)).toEqual(["forest", "beach", "flowers", "campfire"]);
+    expect(new Set(BACKGROUNDS.map((b) => b.near)).size).toBe(4);
   });
 });
 

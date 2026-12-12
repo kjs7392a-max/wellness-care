@@ -13,7 +13,7 @@ import { HISTORY_LIMIT, type Turn } from "../chat-store";
 import { pickKoreanVoice } from "../meditation-voice";
 import { AVATARS, avatarOf, avatarSrc, type AvatarId } from "../space-avatars";
 import {
-  BACKGROUNDS, CLOSING_LINE, HAIR_SWATCHES, NEAR_LINE, REVISIT_WALK, SIT_LINE, TOP_SWATCHES, TUTORIAL,
+  BACKGROUNDS, CLOSING_LINE, HAIR_SWATCHES, REVISIT_WALK, SIT_LINE, TOP_SWATCHES, TUTORIAL, nearLine,
   afterChoose, canGo, characterOf, counselorChoices, greeting, lineMs, nameOf,
   type BackgroundId, type LookColors, type Swatch, type WalkPhase,
 } from "./walk-flow";
@@ -34,15 +34,47 @@ function dingDong(ac: AudioContext) {
     o.connect(g).connect(ac.destination); o.start(t0 + d); o.stop(t0 + d + 1);
   });
 }
-/** 숲 바람 소리(걸러 낸 잡음 · 천천히 커졌다 작아진다) — 그레이박스용 자리 표시 */
-function startWind(ac: AudioContext): () => void {
+/** 배경 소리 — 숲·꽃밭 = 바람 · 바닷가 = 파도(크게 밀려왔다 빠짐) · 밤 모닥불 = 장작 타는 소리 + 낮은 바람 */
+function startAmbience(ac: AudioContext, kind: BackgroundId): () => void {
+  const stops: (() => void)[] = [];
+  if (kind === "beach") stops.push(startNoise(ac, { lp: 650, gain: 0.07, lfo: 0.11, depth: 0.06 }));
+  else stops.push(startWind(ac, kind === "campfire" ? 0.025 : 0.05));
+  if (kind === "campfire") {
+    let alive = true;
+    const crack = () => {
+      if (!alive) return;
+      const len = Math.floor(ac.sampleRate * (0.01 + Math.random() * 0.03)), b = ac.createBuffer(1, len, ac.sampleRate), d = b.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      const src = ac.createBufferSource(), hp = ac.createBiquadFilter(), g = ac.createGain();
+      src.buffer = b; hp.type = "highpass"; hp.frequency.value = 1200; g.gain.value = 0.05 + Math.random() * 0.08;
+      src.connect(hp).connect(g).connect(ac.destination); src.start();
+      window.setTimeout(crack, 70 + Math.random() * 420);
+    };
+    crack(); stops.push(() => { alive = false; });
+    stops.push(startNoise(ac, { lp: 300, gain: 0.03, lfo: 0.4, depth: 0.01 }));
+  }
+  return () => stops.forEach((f) => f());
+}
+function startNoise(ac: AudioContext, o: { lp: number; gain: number; lfo: number; depth: number }): () => void {
+  const len = ac.sampleRate * 2, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }
+  const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
+  const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = o.lp;
+  const g = ac.createGain(); g.gain.value = o.gain;
+  const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = o.lfo; lg.gain.value = o.depth;
+  lfo.connect(lg).connect(g.gain); src.connect(lp).connect(g).connect(ac.destination); src.start(); lfo.start();
+  return () => { try { src.stop(); lfo.stop(); } catch { /* 이미 멈춤 */ } };
+}
+/** 숲 바람 소리(걸러 낸 잡음 · 천천히 커졌다 작아진다) */
+function startWind(ac: AudioContext, gain = 0.05): () => void {
   const len = ac.sampleRate * 2, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
   let last = 0;
   for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }
   const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
   const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 520;
-  const g = ac.createGain(); g.gain.value = 0.05;
-  const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 0.09; lg.gain.value = 0.025;
+  const g = ac.createGain(); g.gain.value = gain;
+  const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 0.09; lg.gain.value = gain / 2;
   lfo.connect(lg).connect(g.gain);
   src.connect(lp).connect(g).connect(ac.destination);
   src.start(); lfo.start();
@@ -116,7 +148,8 @@ export default function WalkProto() {
   }, []);
   const wind = (on: boolean) => {
     windStop.current?.(); windStop.current = null;
-    if (on && soundRef.current) { const ac = audio(); if (ac) windStop.current = startWind(ac); }
+    const kind = stageRef.current?.world() ?? "forest";
+    if (on && soundRef.current) { const ac = audio(); if (ac) windStop.current = startAmbience(ac, kind); }
   };
   useEffect(() => {
     if (!sound) { windStop.current?.(); windStop.current = null; window.speechSynthesis?.cancel(); }
@@ -200,7 +233,9 @@ export default function WalkProto() {
   };
   const walkOn = () => { void chooseRoad(); };
   const chooseRoad = async () => {
-    if (bg !== "forest") return;
+    if (!bg || phaseRef.current !== "choose") return;
+    // 갈림길은 숲길에서 — 다른 배경을 고르면 흰빛 너머 그 배경으로
+    if (bg !== stageRef.current?.world()) await whiteOut(() => { stageRef.current?.toStart(bg); wind(true); });
     const next = afterChoose(counselor);
     if (next === "pick") { go("pick"); return; }
     await startMeet(counselor!);
@@ -216,7 +251,7 @@ export default function WalkProto() {
     if (!go("walk")) return;
     setCoLine(null);
     enqueue(visits > 0 ? REVISIT_WALK : TUTORIAL);
-    await stageRef.current?.walk(() => enqueue([NEAR_LINE]));
+    await stageRef.current?.walk(() => enqueue([nearLine(stageRef.current?.world() ?? "forest")]));
     clearQueue(); setCoLine(null);
     if (!go("sit")) return;
     await stageRef.current?.sit();
@@ -391,7 +426,7 @@ export default function WalkProto() {
               );
             })}
           </div>
-          <button type="button" disabled={bg !== "forest"} onClick={walkOn} style={{ ...btn(true), opacity: bg === "forest" ? 1 : 0.45 }}>이 길로 걷기</button>
+          <button type="button" disabled={!bg} onClick={walkOn} style={{ ...btn(true), opacity: bg ? 1 : 0.45 }}>이 길로 걷기</button>
         </div>
       )}
 

@@ -5,7 +5,7 @@
  *
  * 0단계에서 일부러 줄인 것(1단계에서 채운다):
  *   · 내 모습 = 귀여운 캐릭터(walk-chibi.ts) 6명 중 하나 — 부품형이라 꾸미기(머리·옷·소품)는 2단계에 그대로 붙인다.
- *   · 배경은 숲길만 열림 · 나머지 셋은 「준비 중」.
+ *   · 배경 넷(숲길·바닷가·꽃밭 언덕·밤 모닥불) — 길 모양은 같고, 땅·나무·물·빛·목적지가 다르다.
  *   · 말하기 = 브라우저 음성 인식(1단계 · 벤치 대화) · 상담사 말 = 기기 음성 읽기 · 글쓰기도 그대로.
  *   · 🚫 저장 없음 — 대화도 조약돌도 이 화면을 닫으면 사라진다(시험판).
  */
@@ -15,14 +15,15 @@ import { AVATARS, type AvatarId } from "../space-avatars";
 export type WalkPhase = "door" | "opening" | "choose" | "pick" | "meet" | "walk" | "sit" | "talk" | "closing";
 
 export type BackgroundId = "forest" | "beach" | "flowers" | "campfire";
-export interface Background { id: BackgroundId; name: string; mood: string; ready: boolean }
-/** 갈림길 표지판 — 0단계는 숲길만 열려 있다 */
+export interface Background { id: BackgroundId; name: string; mood: string; ready: boolean; /** 목적지가 보일 때 상담사 말 */ near: string }
+/** 갈림길 표지판 — 2026-12-12 사용자 "숲길만 되는 거야? 다른 곳은?" → 넷 다 연다 */
 export const BACKGROUNDS: readonly Background[] = [
-  { id: "forest", name: "숲길", mood: "차분하게 생각을 고르고 싶을 때", ready: true },
-  { id: "beach", name: "바닷가", mood: "답답한 마음을 탁 트고 싶을 때", ready: false },
-  { id: "flowers", name: "꽃밭 언덕", mood: "따뜻한 위로가 필요할 때", ready: false },
-  { id: "campfire", name: "밤 모닥불", mood: "하루를 조용히 정리하고 싶을 때", ready: false },
+  { id: "forest", name: "숲길", mood: "차분하게 생각을 고르고 싶을 때", ready: true, near: "저기 보이는 벤치에서 잠깐 앉았다 가요." },
+  { id: "beach", name: "바닷가", mood: "답답한 마음을 탁 트고 싶을 때", ready: true, near: "저기 바다가 보이는 통나무에 잠깐 앉았다 가요." },
+  { id: "flowers", name: "꽃밭 언덕", mood: "따뜻한 위로가 필요할 때", ready: true, near: "저기 큰 나무 아래 돗자리에 잠깐 앉아요." },
+  { id: "campfire", name: "밤 모닥불", mood: "하루를 조용히 정리하고 싶을 때", ready: true, near: "저기 모닥불 앞에 잠깐 앉았다 가요." },
 ];
+export const nearLine = (id: BackgroundId) => (BACKGROUNDS.find((b) => b.id === id) ?? BACKGROUNDS[0]).near;
 
 /**
  * 내 모습 꾸미기(1단계 기본판 · 2026-12-12) — 6명 중 고른 모습에 머리색·옷 색만 바꾼다(null = 그 사람 기본색).

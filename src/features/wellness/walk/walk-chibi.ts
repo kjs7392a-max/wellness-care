@@ -98,6 +98,8 @@ export interface ChibiPose {
   walking: boolean;
   /** 앉음 */
   seated: boolean;
+  /** 앉을 때 바닥(돗자리·풀밭)에 — 다리를 앞으로 쭉 편다 */
+  floor?: boolean;
   /** 말하는 중(입이 움직인다) */
   talking: boolean;
 }
@@ -114,7 +116,7 @@ export class Chibi {
   private faceK = 0;
   private mats: THREE.Material[] = [];
   private geos: THREE.BufferGeometry[] = [];
-  private phase = 0; private walkW = 0; private sitW = 0; private t = 0;
+  private phase = 0; private walkW = 0; private sitW = 0; private floorW = 0; private t = 0;
   private blinkIn = 2 + Math.random() * 3; private blinkT = 0;
   private nodT = 0; private waveT = 0;
   pose: ChibiPose = { walking: false, seated: false, talking: false };
@@ -136,7 +138,14 @@ export class Chibi {
       if (def.gray) hairC.lerp(new THREE.Color(def.gray), def.id === "baram" ? 0.55 : 0.3);
       hairC.lerp(new THREE.Color(0x6a4a36), 0.2); // 새까만 머리는 딱딱해 보여 살짝 갈색 쪽으로
     }
-    const hair = m(hairC), shirt = m(over.top ?? def.shirt), inner = m(def.inner), pants = m(def.pants), shoe = m(0x4a3b33);
+    // 살구색 옷이 살빛과 거의 같으면(새벽 블라우스 · 꾸미기 살구색) 밝은 바닷가에서 맨살처럼 보인다 → 조금 짙고 또렷하게
+    const skinC = new THREE.Color(def.skin);
+    const apart = (c: THREE.ColorRepresentation) => {
+      const x = new THREE.Color(c);
+      if (Math.hypot(x.r - skinC.r, x.g - skinC.g, x.b - skinC.b) < 0.16) x.offsetHSL(-0.01, 0.18, -0.1);
+      return x;
+    };
+    const hair = m(hairC), shirt = m(apart(over.top ?? def.shirt)), inner = m(apart(def.inner)), pants = m(def.pants), shoe = m(0x4a3b33);
 
     this.root.add(this.body);
     // ---- 다리(골반 0.30) ----
@@ -234,24 +243,27 @@ export class Chibi {
     const p = this.pose;
     this.walkW += ((p.walking ? 1 : 0) - this.walkW) * Math.min(1, dt * 6);
     this.sitW += ((p.seated ? 1 : 0) - this.sitW) * Math.min(1, dt * 4);
+    this.floorW += ((p.floor ? 1 : 0) - this.floorW) * Math.min(1, dt * 6);
+    const f = this.floorW;
     this.phase += dt * (this.speed / 0.34) * Math.PI * this.walkW;
     const w = this.walkW, s = this.sitW, sw = Math.sin(this.phase);
     // 걷기: 다리·팔 번갈아 · 몸 살짝 통통
     const legW = 0.62 * w;
     this.hipL.rotation.x = sw * legW - 1.5 * s;
     this.hipR.rotation.x = -sw * legW - 1.5 * s;
-    this.kneeL.rotation.x = Math.max(0, -sw) * 0.75 * w + 1.45 * s;
-    this.kneeR.rotation.x = Math.max(0, sw) * 0.75 * w + 1.45 * s;
+    const kneeSit = (1.45 * (1 - f) + 0.12 * f) * s; // 바닥이면 무릎을 거의 편다
+    this.kneeL.rotation.x = Math.max(0, -sw) * 0.75 * w + kneeSit;
+    this.kneeR.rotation.x = Math.max(0, sw) * 0.75 * w + kneeSit;
     // 앉으면 다리를 조금씩 흔든다(대롱대롱)
-    if (s > 0.5) { this.kneeL.rotation.x += Math.sin(this.t * 1.6) * 0.12 * s; this.kneeR.rotation.x += Math.sin(this.t * 1.6 + 1.3) * 0.12 * s; }
+    if (s > 0.5) { const k = 0.12 * s * (1 - 0.6 * f); this.kneeL.rotation.x += Math.sin(this.t * 1.6) * k; this.kneeR.rotation.x += Math.sin(this.t * 1.6 + 1.3) * k; }
     const armSwing = 0.55 * w;
     const aL = -sw * armSwing - 0.55 * s;
     let aR = sw * armSwing - 0.55 * s, zR = -0.12;
     if (this.waveT > 0) { this.waveT -= dt; zR = -2.5 + Math.sin(this.t * 10) * 0.25; aR = 0; }
     this.armL.rotation.x = aL; this.armR.rotation.x = aR; this.armR.rotation.z = zR;
     const breathe = Math.sin(this.t * 2) * 0.006;
-    this.body.position.y = Math.abs(sw) * 0.028 * w + breathe - 0.035 * s;
-    this.body.position.z = -0.07 * s;
+    this.body.position.y = Math.abs(sw) * 0.028 * w + breathe - (0.035 * (1 - f) + 0.245 * f) * s;
+    this.body.position.z = -0.07 * s * (1 - f);
     this.body.rotation.z = sw * 0.04 * w;
     // 머리: 살짝 흔들림 · 끄덕임
     let pitch = Math.sin(this.t * 0.9) * 0.03;
