@@ -44,10 +44,9 @@ export interface ActorIn { uid: string; avatar: AvatarId; pos: ScenePt; walking:
 export interface ScreenBox { x: number; top: number; bottom: number }
 
 // ---- 모델·동작 받기(같은 캐릭터는 한 번만) ----
-export interface Asset { gltf: GLTF; clips: Record<"walk" | "sitdown" | "seat" | "standup", THREE.AnimationClip>; walk: { travelPerHipH: number; hipsWorldH: number } }
+interface Asset { gltf: GLTF; clips: Record<"walk" | "sitdown" | "seat" | "standup", THREE.AnimationClip>; walk: { travelPerHipH: number; hipsWorldH: number } }
 const assets = new Map<AvatarId, Promise<Asset>>();
-/** 모델·동작 받기 — 마음 산책 그레이박스(walk/walk-stage.ts)도 같은 캐시를 쓴다 */
-export function loadAsset(id: AvatarId): Promise<Asset> {
+function loadAsset(id: AvatarId): Promise<Asset> {
   let p = assets.get(id);
   if (!p) {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);

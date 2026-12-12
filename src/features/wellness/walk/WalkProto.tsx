@@ -125,7 +125,10 @@ export default function WalkProto() {
   // ---- 상담사 말 줄 세우기(걷는 동안은 차례로, 다 읽으면 사라진다) ----
   const queue = useRef<string[]>([]);
   const qTimer = useRef<number | null>(null);
-  const say = useCallback((line: string) => { setCoLine(line); speak(line); }, [speak]);
+  const say = useCallback((line: string) => {
+    setCoLine(line); speak(line);
+    stageRef.current?.talk(Math.min(lineMs(line), [...line].length * 90)); // 말하는 동안 입이 움직인다
+  }, [speak]);
   const runQueue = useCallback(() => {
     if (qTimer.current) window.clearTimeout(qTimer.current);
     const next = queue.current.shift();
@@ -150,7 +153,8 @@ export default function WalkProto() {
       el.style.visibility = "visible";
       el.style.transform = `translate(calc(${p.x.toFixed(1)}px - 50%), calc(${p.y.toFixed(1)}px - 100%))`;
     };
-    const stage = createWalkStage(canvas, (h) => { place(coBubble.current, h.counselor); place(meBubble.current, h.me); });
+    const speed = Number(new URLSearchParams(window.location.search).get("speed")) || 1; // 시험용
+    const stage = createWalkStage(canvas, (h) => { place(coBubble.current, h.counselor); place(meBubble.current, h.me); }, { timeScale: speed });
     stageRef.current = stage;
     stage.setMe(me);
     stage.toDoor();
@@ -228,6 +232,7 @@ export default function WalkProto() {
       return;
     }
     setTyping(true); setCoLine(null);
+    stageRef.current?.nod("counselor"); // 들었다는 끄덕임
     let reply = REPLY_UNAVAILABLE, isRisk = false;
     try {
       const r = await fetch("/api/wellness/chat", {
@@ -315,7 +320,7 @@ export default function WalkProto() {
             })}
           </div>
           <button type="button" onClick={() => void ringBell()} style={btn(true)}>벨 누르기</button>
-          <div style={sx("font-size:11.5px; color:#8aa596; text-align:center; line-height:1.5")}>0단계 그레이박스 — 상자로 만든 숲에서 흐름과 크기를 보는 시험판이에요. 대화는 저장되지 않아요.</div>
+          <div style={sx("font-size:11.5px; color:#8aa596; text-align:center; line-height:1.5")}>0단계 시험판 — 흐름과 분위기를 보는 화면이에요. 대화는 저장되지 않아요.</div>
         </div>
       )}
 

@@ -1,10 +1,10 @@
 /**
- * 마음 산책 0단계 그레이박스(2026-12-12 사용자 "일단 시작해 보자") — 흐름·대사·길 규칙만(순수 · 테스트 walk-flow.test.ts).
+ * 마음 산책 0단계 시험판(2026-12-12 사용자 "일단 시작해 보자" → "배경이 2D 같아 · 캐릭터도 귀엽게") — 흐름·대사·길 규칙만(순수 · 테스트 walk-flow.test.ts).
  * 기획: Claude Docs 「마음 산책 상담 기획 초안」 — 문 → 벨 → 배경 고르기 → 상담사 등장 → 함께 걷기(튜토리얼) → 앉아서 대화 → 배웅.
  * 그리기는 walk-stage.ts(three.js) · 화면은 WalkProto.tsx.
  *
  * 0단계에서 일부러 줄인 것(1단계에서 채운다):
- *   · 내 모습 = 지금 마음 쉼터 3D 캐릭터 6명 중 하나(부품형 꾸미기는 2단계).
+ *   · 내 모습 = 귀여운 캐릭터(walk-chibi.ts) 6명 중 하나 — 부품형이라 꾸미기(머리·옷·소품)는 2단계에 그대로 붙인다.
  *   · 배경은 숲길만 열림 · 나머지 셋은 「준비 중」.
  *   · 말하기(음성 입력)는 아직 — 글로 쓰고, 상담사 말은 기기 음성으로 읽어 줄 수 있다.
  *   · 🚫 저장 없음 — 대화도 조약돌도 이 화면을 닫으면 사라진다(시험판).
@@ -68,16 +68,16 @@ export function lineMs(text: string): number {
 }
 
 /**
- * 숲길(m · y 는 늘 0) — 시작(갈림길) → 굽이굽이 → 끝(벤치 앞). 약 40m · 걸음 1.1m/s 로 40초쯤.
+ * 숲길(m · y 는 늘 0) — 시작(갈림길) → 굽이굽이 → 끝(벤치 앞). 약 40m · 걸음 0.9m/s 로 45초쯤.
  * x 오른쪽 · z 화면 안쪽이 -.
  */
 export const FOREST_PATH: readonly [number, number][] = [
   [0, 0], [2.5, -5], [1.5, -11], [5, -17], [4, -23], [7.5, -29], [8, -35], [10, -39],
 ];
-export const WALK_SPEED = 1.1;
+export const WALK_SPEED = 0.9;
 
 /** 두 사람이 나란히 걸을 때 길 가운데서 옆으로 떨어진 거리(m) — 상담사는 왼쪽, 나는 오른쪽 */
-export const SIDE_OFFSET = 0.45;
+export const SIDE_OFFSET = 0.38;
 
 /** 단계가 바뀔 수 있는 길 — 화면에서 잘못된 순서로 넘어가지 않게 */
 const NEXT: Record<WalkPhase, readonly WalkPhase[]> = {
@@ -107,17 +107,17 @@ export function counselorChoices(me: AvatarId): AvatarId[] {
 }
 
 /** 나무 자리 — 길에서 1.8m 안은 비운다 · 같은 씨앗이면 늘 같은 숲(결정적) */
-export function treeSpots(path: readonly [number, number][], count: number, seed = 7): [number, number, number][] {
+export function treeSpots(path: readonly [number, number][], count: number, seed = 7, margin = 14, minPath = 1.8, gap = 1.6): [number, number, number][] {
   let s = seed >>> 0;
   const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
   const xs = path.map((p) => p[0]), zs = path.map((p) => p[1]);
-  const minX = Math.min(...xs) - 14, maxX = Math.max(...xs) + 14, minZ = Math.min(...zs) - 12, maxZ = Math.max(...zs) + 6;
+  const minX = Math.min(...xs) - margin, maxX = Math.max(...xs) + margin, minZ = Math.min(...zs) - margin, maxZ = Math.max(...zs) + margin * 0.5;
   const out: [number, number, number][] = [];
   let guard = 0;
   while (out.length < count && guard++ < count * 40) {
     const x = minX + rnd() * (maxX - minX), z = minZ + rnd() * (maxZ - minZ);
-    if (distToPolyline(path, x, z) < 1.8) continue;
-    if (out.some(([ox, oz]) => (ox - x) ** 2 + (oz - z) ** 2 < 1.6 ** 2)) continue;
+    if (distToPolyline(path, x, z) < minPath) continue;
+    if (out.some(([ox, oz]) => (ox - x) ** 2 + (oz - z) ** 2 < gap ** 2)) continue;
     out.push([x, z, 0.75 + rnd() * 0.6]);
   }
   return out;
