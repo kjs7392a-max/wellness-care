@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import type Anthropic from "@anthropic-ai/sdk";
+import { anthropicDialogue, safetyOf } from "./dialogue-anthropic";
 import type { Turn } from "./chat-store";
 import { parseObservation, selectPlan, type Observation } from "./dialogue-state";
 import { replyIssues, runDialogue, type DialogueTransport } from "./dialogue-engine";
@@ -145,5 +147,35 @@ describe("분리된 생성 경로", () => {
     await expect(runDialogue(transport, turns, "peer", 11)).rejects.toThrow("observation-validation-failed");
     expect(transport.observe).toHaveBeenCalledTimes(2);
     expect(transport.write).not.toHaveBeenCalled();
+  });
+});
+
+describe("빠른 관찰 + 안전 신호면 강한 모델로 다시 관찰(escalate)", () => {
+  const msg = (level: string) => ({ content: [{ type: "text", text: JSON.stringify({ safety: { level } }) }], stop_reason: "end_turn" });
+  const apiWith = (...levels: string[]) => {
+    const create = vi.fn();
+    for (const l of levels) create.mockResolvedValueOnce(l === "broken" ? { content: [{ type: "text", text: "{" }], stop_reason: "end_turn" } : msg(l));
+    return { api: { messages: { create } } as unknown as Anthropic, create };
+  };
+  const models = { observe: "fast", write: "strong", escalate: "strong" };
+  it("평범한 대화(none)는 빠른 관찰 한 번으로 끝난다", async () => {
+    const { api, create } = apiWith("none");
+    const d = await anthropicDialogue(api, models).observe("sys", [{ role: "me", text: "피곤해요" }]);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create.mock.calls[0][0].model).toBe("fast");
+    expect(safetyOf(d.text)).toBe("none");
+  });
+  it.each(["check", "urgent", "broken"])("빠른 관찰이 %s 이면 강한 모델의 판단을 쓴다", async (first) => {
+    const { api, create } = apiWith(first, "urgent");
+    const d = await anthropicDialogue(api, models).observe("sys", [{ role: "me", text: "…" }]);
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(create.mock.calls[1][0].model).toBe("strong");
+    expect(safetyOf(d.text)).toBe("urgent");
+  });
+  it("escalate 가 없으면(운영 기본) 한 번만 관찰한다", async () => {
+    const { api, create } = apiWith("check");
+    await anthropicDialogue(api).observe("sys", [{ role: "me", text: "…" }]);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create.mock.calls[0][0].model).toBe("claude-sonnet-5");
   });
 });

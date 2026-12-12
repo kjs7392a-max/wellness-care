@@ -28,17 +28,31 @@ async function requestDraft(stage: "observe" | "write", request: () => Promise<A
 /**
  * 모델 — 기본은 지금처럼 둘 다 claude-sonnet-5.
  * 2026-12-12 마음 산책 시험(사용자 "답변 시간이 너무 길어" · 프리뷰 실측 7~10초): 빠른 모델 조합을 비교하려고 고를 수 있게 했다.
+ * 2026-12-12 위험 문장 16개 × 2회 비교: 하이쿠 관찰은 위험을 놓치진 않았지만(놓친 것 0) 급한 위험을 '확인 질문'으로 낮춰 본 일이 있었다
+ *   (편지를 써 두고 주말에 정리하겠다 · 전부 끝내고 싶다 · 살 이유를 모르겠다). → escalate: 빠른 관찰이 안전 신호(check·urgent)를 보이거나
+ *   읽을 수 없으면 강한 모델로 다시 관찰해 그 판단을 쓴다. 평범한 대화만 빠르고, 위험한 순간은 지금과 같은 판단.
  */
-export interface DialogueModels { observe: string; write: string }
+export interface DialogueModels { observe: string; write: string; escalate?: string }
 export const DEFAULT_MODELS: DialogueModels = { observe: "claude-sonnet-5", write: "claude-sonnet-5" };
+/** 관찰 JSON 의 safety.level — 못 읽으면 "unknown"(다시 관찰) */
+export function safetyOf(text: string): string {
+  try {
+    const level = (JSON.parse(text) as { safety?: { level?: unknown } })?.safety?.level;
+    return typeof level === "string" ? level : "unknown";
+  } catch { return "unknown"; }
+}
 export function anthropicDialogue(api: Anthropic, models: DialogueModels = DEFAULT_MODELS): DialogueTransport {
+  const observeWith = (model: string, system: string, turns: Turn[]) => requestDraft("observe", () => api.messages.create({
+    model, max_tokens: 1800, system,
+    messages: [{ role: "user", content: JSON.stringify(turns.map((t, i) => ({ turn: i, ...t }))) }],
+    output_config: { format: { type: "json_schema", schema: OBSERVATION_SCHEMA } },
+  }, { timeout: 35000, maxRetries: 0 }));
   return {
     async observe(system, turns) {
-      return requestDraft("observe", () => api.messages.create({
-        model: models.observe, max_tokens: 1800, system,
-        messages: [{ role: "user", content: JSON.stringify(turns.map((t, i) => ({ turn: i, ...t }))) }],
-        output_config: { format: { type: "json_schema", schema: OBSERVATION_SCHEMA } },
-      }, { timeout: 35000, maxRetries: 0 }));
+      const first = await observeWith(models.observe, system, turns);
+      if (!models.escalate || models.escalate === models.observe) return first;
+      if (first.complete && safetyOf(first.text) === "none") return first;
+      return observeWith(models.escalate, system, turns);
     },
     async write(system, turns) {
       return requestDraft("write", () => api.messages.create({ model: models.write, max_tokens: 400, system, messages: messagesFor(turns) }, { timeout: 20000, maxRetries: 0 }));

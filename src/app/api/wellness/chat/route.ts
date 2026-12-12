@@ -32,10 +32,10 @@ export async function POST(req: Request) {
     const apiKey = process.env.ANTHROPIC_API_KEY;
     if (!apiKey) throw new Error("missing-key");
     const month = Number(new Intl.DateTimeFormat("en", { timeZone: "Asia/Seoul", month: "numeric" }).format(new Date()));
-    // 시험(프리뷰 전용): speed = "fast"(둘 다 하이쿠) | "mixed"(관찰만 하이쿠) — 운영에선 늘 기본 모델
+    // 시험(프리뷰 전용): speed = "fast"(둘 다 하이쿠) | "mixed"(관찰만 하이쿠 · 안전 신호가 보이면 소네트로 다시 관찰) — 운영에선 늘 기본 모델
     const trial = process.env.VERCEL_ENV !== "production" ? body.speed : undefined;
     const models = trial === "fast" ? { observe: "claude-haiku-5-5", write: "claude-haiku-5-5" }
-      : trial === "mixed" ? { observe: "claude-haiku-5-5", write: "claude-sonnet-5" } : undefined;
+      : trial === "mixed" ? { observe: "claude-haiku-5-5", write: "claude-sonnet-5", escalate: "claude-sonnet-5" } : undefined;
     const result = await runDialogue(anthropicDialogue(new Anthropic({ apiKey }), models), [...history, { role: "me", text: message }], body.character, month);
     if ("risk" in result) return NextResponse.json({ risk: true, reply: RISK_REPLY });
     return NextResponse.json({ reply: result.reply });
