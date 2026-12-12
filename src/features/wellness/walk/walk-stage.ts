@@ -325,19 +325,26 @@ export function createWalkStage(canvas: HTMLCanvasElement, onFrame: (h: WalkHead
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
   const smT = T0.clone();
   let walkS = 0;
+  /**
+   * 화면 비율에 맞춘 거리 — 세로 폰은 가로가 좁아 더 물러난다(hw·hh = 화면에 꼭 들어와야 할 반폭·반높이 m).
+   * 아래 카드(문 앞·갈림길·상담사 고르기)가 화면 아래를 덮으니 보는 점을 사람보다 카메라 쪽·아래로 두어 사람이 위쪽에 보이게 한다.
+   */
+  const TAN = Math.tan(THREE.MathUtils.degToRad(16));
+  const fit = (hw: number, hh: number) => Math.max(hh / TAN, hw / (TAN * Math.max(0.3, cam.aspect)));
+  const from = (look: THREE.Vector3, dir: THREE.Vector3, d: number): [THREE.Vector3, THREE.Vector3] => [look.clone().addScaledVector(dir.normalize(), d), look];
   const desired = (): [THREE.Vector3, THREE.Vector3] => {
-    if (camMode === "door") return [DOOR.clone().add(new THREE.Vector3(-0.65, 1.9, 10.5)), DOOR.clone().add(new THREE.Vector3(-0.65, 1.15, 0))];
+    if (camMode === "door") return from(DOOR.clone().add(new THREE.Vector3(-0.65, 0.55, 0)), new THREE.Vector3(0, 0.12, 1), fit(1.75, 2.6));
     if (camMode === "start") {
       const r = N0.clone().negate();
-      return [START.clone().addScaledVector(T0, -6.2).addScaledVector(r, 3.6).addScaledVector(UP, 5.4), START.clone().addScaledVector(T0, 1.4).addScaledVector(UP, 1.0).addScaledVector(N0, 0.4)];
+      return from(START.clone().addScaledVector(T0, -1.4).addScaledVector(UP, 0.2).addScaledVector(N0, 0.3), T0.clone().negate().addScaledVector(r, 0.55).addScaledVector(UP, 0.8), fit(1.6, 2.6));
     }
     if (camMode === "bench") {
-      return [BENCH.clone().addScaledVector(NE, -5.6).addScaledVector(TE, 1.6).addScaledVector(UP, 2.4), BENCH.clone().addScaledVector(UP, 0.8).addScaledVector(NE, -0.3)];
+      return from(BENCH.clone().addScaledVector(UP, 0.75).addScaledVector(NE, -0.3), NE.clone().negate().addScaledVector(TE, 0.28).addScaledVector(UP, 0.34), fit(1.15, 1.8));
     }
     const a = me?.holder.position ?? START, b = co?.holder.position ?? a;
     const target = a.clone().add(b).multiplyScalar(0.5);
     const r = leftOf(smT).negate();
-    return [target.clone().addScaledVector(smT, -6).addScaledVector(r, 4.2).addScaledVector(UP, 5.6), target.clone().addScaledVector(smT, 1.3).addScaledVector(UP, 0.9)];
+    return from(target.clone().addScaledVector(smT, 1.0).addScaledVector(UP, 0.9), smT.clone().negate().addScaledVector(r, 0.7).addScaledVector(UP, 0.93), fit(1.3, 2.6));
   };
   const snapCam = () => { const [p, l] = desired(); camPos.copy(p); camLook.copy(l); };
 
