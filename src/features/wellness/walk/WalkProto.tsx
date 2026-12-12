@@ -82,7 +82,8 @@ function startWind(ac: AudioContext, gain = 0.05): () => void {
   return () => { try { src.stop(); lfo.stop(); } catch { /* 이미 멈춤 */ } };
 }
 
-export default function WalkProto() {
+/** embedded = 앱(마음 쉼터) 안에 띄울 때 — 앱 화면 틀을 채우고, 문 앞에서 나가면 onExit(마음 쉼터로) */
+export default function WalkProto({ onExit, embedded = false, initialMe }: { onExit?: () => void; embedded?: boolean; /** 마음 쉼터에서 고른 내 캐릭터 */ initialMe?: AvatarId | null } = {}) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageRef = useRef<WalkStage | null>(null);
   const coBubble = useRef<HTMLDivElement | null>(null);
@@ -95,7 +96,7 @@ export default function WalkProto() {
     phaseRef.current = to; setPhaseRaw(to); return true;
   }, []);
 
-  const [me, setMe] = useState<AvatarId>(() => AVATARS[Math.floor(Math.random() * AVATARS.length)].id);
+  const [me, setMe] = useState<AvatarId>(() => (initialMe && avatarOf(initialMe) ? initialMe : AVATARS[Math.floor(Math.random() * AVATARS.length)].id));
   const [colors, setColors] = useState<LookColors>({ hair: null, top: null });
   const colorsRef = useRef(colors); colorsRef.current = colors;
   const [counselor, setCounselor] = useState<AvatarId | null>(null);
@@ -389,7 +390,7 @@ export default function WalkProto() {
   };
 
   const exit = () => {
-    if (phaseRef.current === "door") { window.location.href = "/"; return; }
+    if (phaseRef.current === "door") { if (onExit) onExit(); else window.location.href = "/"; return; }
     setConfirmExit(true);
   };
 
@@ -398,7 +399,7 @@ export default function WalkProto() {
   const pill = sx("cursor:pointer; height:36px; padding:0 14px; border-radius:999px; border:1px solid rgba(255,255,255,0.7); background:rgba(255,255,255,0.78); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); color:#3f5a4c; font-size:13px; font-weight:700; display:flex; align-items:center; gap:6px");
 
   return (
-    <div data-walk-proto style={sx("position:fixed; inset:0; overflow:hidden; background:#e4ece6; touch-action:manipulation; user-select:none; -webkit-user-select:none")}>
+    <div data-walk-proto style={{ ...sx("inset:0; overflow:hidden; background:#e4ece6; touch-action:manipulation; user-select:none; -webkit-user-select:none"), position: embedded ? "absolute" : "fixed", zIndex: embedded ? 30 : undefined }}>
       <canvas ref={canvasRef} style={sx("position:absolute; inset:0; width:100%; height:100%; display:block")} />
 
       {/* 머리 위 말풍선 — 위치는 장면이 매 장면 옮긴다 */}

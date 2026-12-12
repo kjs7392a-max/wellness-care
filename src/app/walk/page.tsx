@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import WalkEntry from "./WalkEntry";
+import { WALK_RELEASED } from "@/features/wellness/walk/walk-gate";
 
 /**
  * 마음 산책 0단계 그레이박스(2026-12-12) — 프리뷰에서만 열린다.
@@ -10,6 +11,6 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "마음 산책 · 시험판", robots: { index: false, follow: false } };
 
 export default function WalkPage() {
-  if (process.env.VERCEL_ENV === "production") notFound();
+  if (!WALK_RELEASED && process.env.VERCEL_ENV === "production") notFound();
   return <WalkEntry />;
 }

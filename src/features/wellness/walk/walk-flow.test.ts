@@ -82,7 +82,7 @@ describe("숲", () => {
 describe("시험판 경로 — 운영에서 안 열린다", () => {
   it("/walk 는 VERCEL_ENV=production 이면 404", () => {
     const page = readFileSync(join(process.cwd(), "src/app/walk/page.tsx"), "utf8");
-    expect(page).toMatch(/if \(process\.env\.VERCEL_ENV === "production"\) notFound\(\);/);
+    expect(page).toMatch(/if \(!WALK_RELEASED && process\.env\.VERCEL_ENV === "production"\) notFound\(\);/);
   });
   it("시험판 화면은 대화를 저장하지 않는다(localStorage·chat-store 저장 함수를 쓰지 않음)", () => {
     const ui = readFileSync(join(process.cwd(), "src/features/wellness/walk/WalkProto.tsx"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
