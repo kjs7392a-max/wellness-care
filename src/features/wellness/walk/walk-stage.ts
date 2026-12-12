@@ -455,10 +455,11 @@ export function createWalkStage(canvas: HTMLCanvasElement, onFrame: (h: WalkHead
     return [p.add(shift), l.clone().add(shift)];
   };
   const desired = (): [THREE.Vector3, THREE.Vector3] => {
-    if (camMode === "door") return lifted(DOOR.clone().add(new THREE.Vector3(-0.5, 1.0, 0)), new THREE.Vector3(0, 0.2, 1), fit(1.7, 1.6), 0.3);
+    const tall = cam.aspect < 0.8; // 세로 폰 — 아래 카드가 화면을 더 많이 덮는다
+    if (camMode === "door") return lifted(DOOR.clone().add(new THREE.Vector3(-0.5, 1.0, 0)), new THREE.Vector3(0, 0.2, 1), fit(1.7, 2.1), tall ? 0.3 : 0.12);
     if (camMode === "start") {
       const r = N0.clone().negate();
-      return lifted(START.clone().addScaledVector(UP, 0.6).addScaledVector(T0, 0.6).addScaledVector(N0, 0.4), r.multiplyScalar(0.85).addScaledVector(T0, 0.4).addScaledVector(UP, 0.62), fit(1.7, 2.4), 0.34);
+      return lifted(START.clone().addScaledVector(UP, 0.6).addScaledVector(T0, 0.6).addScaledVector(N0, 0.4), r.multiplyScalar(0.85).addScaledVector(T0, 0.4).addScaledVector(UP, 0.62), fit(1.7, 2.4), tall ? 0.34 : 0.16);
     }
     if (camMode === "bench") return lifted(BENCH.clone().addScaledVector(UP, 0.45).addScaledVector(NE, -0.2), NE.clone().negate().addScaledVector(TE, 0.32).addScaledVector(UP, 0.42), fit(1.25, 1.5), 0.12);
     const a = me?.holder.position ?? START, b = co?.holder.position ?? a;
