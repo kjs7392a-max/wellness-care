@@ -10,7 +10,6 @@ import { sx } from "../sx";
 import { RISK_REPLY, riskLevel } from "../risk";
 import { REPLY_UNAVAILABLE, normalizeReply } from "../short-reply";
 import { HISTORY_LIMIT, type Turn } from "../chat-store";
-import { pickKoreanVoice } from "../meditation-voice";
 import { AVATARS, avatarOf, avatarSrc, type AvatarId } from "../space-avatars";
 import {
   BACKGROUNDS, CLOSING_LINE, HAIR_SWATCHES, REVISIT_WALK, SIT_LINE, TOP_SWATCHES, TUTORIAL, nearLine,
@@ -18,6 +17,7 @@ import {
   type BackgroundId, type LookColors, type Swatch, type WalkPhase,
 } from "./walk-flow";
 import { createWalkStage, type WalkHeads, type WalkStage } from "./walk-stage";
+import { pickCounselorVoice } from "./walk-voice";
 
 const INK = "#2f4a3e";
 const FADE_MS = 450;
@@ -117,12 +117,12 @@ export default function WalkProto() {
   const acRef = useRef<AudioContext | null>(null);
   const windStop = useRef<(() => void) | null>(null);
   const soundRef = useRef(sound); soundRef.current = sound;
-  const voiceRef = useRef<SpeechSynthesisVoice | null>(null);
+  const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
   const counselorRef = useRef<AvatarId | null>(counselor); counselorRef.current = counselor;
   useEffect(() => {
     const s = typeof window !== "undefined" ? window.speechSynthesis : undefined;
     if (!s) return;
-    const read = () => { voiceRef.current = pickKoreanVoice(s.getVoices()) ?? null; };
+    const read = () => { voicesRef.current = s.getVoices(); };
     read(); s.addEventListener?.("voiceschanged", read);
     return () => s.removeEventListener?.("voiceschanged", read);
   }, []);
@@ -140,9 +140,11 @@ export default function WalkProto() {
     try {
       s.cancel();
       const u = new SpeechSynthesisUtterance(line);
-      u.lang = "ko-KR"; if (voiceRef.current) u.voice = voiceRef.current;
-      const g = avatarOf(counselorRef.current)?.gender;
-      u.pitch = g === "f" ? 1.08 : 0.92; u.rate = 1;
+      // 상담사 성별·나이에 맞는 목소리(남성 상담사 = 기기의 남성 목소리 · 없으면 낮게) — walk-voice.ts
+      const a = avatarOf(counselorRef.current);
+      const p = pickCounselorVoice(voicesRef.current.length ? voicesRef.current : s.getVoices(), { gender: a?.gender ?? "f", age: a?.age ?? 30 });
+      u.lang = "ko-KR"; if (p.voice) u.voice = p.voice;
+      u.pitch = p.pitch; u.rate = p.rate;
       s.speak(u);
     } catch { /* 못 읽어도 말풍선은 보인다 */ }
   }, []);
