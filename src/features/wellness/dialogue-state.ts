@@ -73,7 +73,12 @@ export function parseObservation(value: unknown, turns: Turn[]): Observation {
 
 export const hasQuestion = (s: string): boolean => /[?？]|(?:인가요|일까요|어떤가요)\s*$/u.test(s.trim());
 const compact = (s: string) => s.replace(/[\s\p{P}]/gu, "");
-export function selectPlan(o: Observation, turns: Turn[]): Plan {
+/**
+ * listen = 듣는 쪽 상담(마음 산책 · 2026-12-12 사용자 "상담사는 들어주고, 말하는 사람이 계속 자기 마음을 열어 놔야 한다").
+ * 질문은 최근 상담사 답 세 번 중 한 번도 없을 때만 — 대부분은 짧게 받아 주고 자리를 내어 준다.
+ */
+export interface PlanOptions { listen?: boolean }
+export function selectPlan(o: Observation, turns: Turn[], opts: PlanOptions = {}): Plan {
   const bots = turns.filter((t) => t.role === "bot");
   const last = bots.at(-1)?.text ?? "";
   const plan = (action: Action, reason: string, question: string | null = null, bridge: Evidence | null = null): Plan => ({ action, reason, question, bridge });
@@ -86,7 +91,7 @@ export function selectPlan(o: Observation, turns: Turn[]): Plan {
   const candidate = o.followUp;
   const repeated = candidate && bots.some((t) => compact(t.text).includes(compact(candidate.text)));
   const recentQuestions = bots.slice(-3).filter((t) => hasQuestion(t.text)).length;
-  const canAsk = !hasQuestion(last) && recentQuestions < 2;
+  const canAsk = !hasQuestion(last) && recentQuestions < (opts.listen ? 1 : 2);
   if (candidate && !candidate.alreadyAskedOrAnswered && !repeated && canAsk &&
       (o.newDetail || o.intent === "new_topic" || o.intent === "acknowledging")) {
     return plan("invite", "unexplored-detail", candidate.text);

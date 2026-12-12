@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
+import Anthropic from "@anthropic-ai/sdk";
+import { anthropicDialogue, safetyOf } from "./dialogue-anthropic";
 import type { Turn } from "./chat-store";
 import { parseObservation, selectPlan, type Observation } from "./dialogue-state";
 import { replyIssues, runDialogue, type DialogueTransport } from "./dialogue-engine";
+import { LISTEN_STYLE, writerPrompt } from "./dialogue-prompts";
 
 function observation(turns: Turn[], changes: Partial<Observation> = {}): Observation {
   const topic = { turn: turns.length - 1, quote: turns.at(-1)!.text };
@@ -45,6 +48,22 @@ describe("근거와 대화 행동", () => {
     o.safety.level = "urgent";
     expect(selectPlan(o, turns).action).toBe("safety_support");
     expect(() => parseObservation({ ...o, safety: { level: "urgent", evidence: null } }, turns)).toThrow("ungrounded-safety");
+  });
+  it("듣는 쪽(listen · 마음 산책): 최근 세 답에 질문이 하나라도 있으면 묻지 않고 받아 준다 · 안전 확인은 그대로", () => {
+    const turns = [m("관계가 어려워요"), b("어떤 관계예요?"), m("동료 사이요"), b("함께 일하는 사이라 신경 쓰이겠어요."), m("예전에는 같이 밥도 먹었어요")];
+    const o = observation(turns, { followUp: candidate(turns) });
+    expect(selectPlan(o, turns).action).toBe("invite");
+    expect(selectPlan(o, turns, { listen: true }).action).toBe("acknowledge");
+    const fresh = [m("요즘 학교가 힘들어요")];
+    expect(selectPlan(observation(fresh, { followUp: candidate(fresh) }), fresh, { listen: true }).action).toBe("invite");
+    const risky = observation(turns, { safety: { level: "check", evidence: { turn: 4, quote: turns[4].text } } });
+    expect(selectPlan(risky, turns, { listen: true }).action).toBe("safety_check");
+  });
+  it("듣는 쪽 말투 지시는 listen 일 때만 작성 프롬프트에 붙는다", () => {
+    const turns = [m("요즘 학교가 힘들어요")];
+    const o = observation(turns), p = selectPlan(o, turns);
+    expect(writerPrompt("noeul", 12, o, p, { listen: true })).toContain(LISTEN_STYLE);
+    expect(writerPrompt("noeul", 12, o, p)).not.toContain(LISTEN_STYLE);
   });
   it("직접 요청한 조언만 제안으로 선택한다", () => {
     const turns = [m("어떻게 해보면 좋을까요?")];
@@ -145,5 +164,71 @@ describe("분리된 생성 경로", () => {
     await expect(runDialogue(transport, turns, "peer", 11)).rejects.toThrow("observation-validation-failed");
     expect(transport.observe).toHaveBeenCalledTimes(2);
     expect(transport.write).not.toHaveBeenCalled();
+  });
+});
+
+describe("빠른 관찰 + 안전 신호면 강한 모델로 다시 관찰(escalate)", () => {
+  const msg = (level: string) => ({ content: [{ type: "text", text: JSON.stringify({ safety: { level } }) }], stop_reason: "end_turn" });
+  const apiWith = (...levels: string[]) => { // escalate 없는 기본 경로용
+    const create = vi.fn();
+    for (const l of levels) create.mockResolvedValueOnce(l === "broken" ? { content: [{ type: "text", text: "{" }], stop_reason: "end_turn" } : msg(l));
+    return { api: { messages: { create } } as unknown as Anthropic, create };
+  };
+  const models = { observe: "fast", write: "strong", escalate: "strong" };
+  /** 강한 모델은 처음부터 같이 띄운다 — 호출 순서: strong, fast */
+  const apiBoth = (fast: string, strong: string) => {
+    const create = vi.fn((params: { model: string }, opts: { signal?: AbortSignal }) => {
+      const level = params.model === "fast" ? fast : strong;
+      if (level === "broken") return Promise.resolve({ content: [{ type: "text", text: "{" }], stop_reason: "end_turn" });
+      if (level === "fail") return Promise.reject(new Error("down"));
+      return new Promise((res, rej) => {
+        const t = setTimeout(() => res(msg(level)), params.model === "fast" ? 1 : 20);
+        opts.signal?.addEventListener("abort", () => { clearTimeout(t); rej(new Anthropic.APIUserAbortError()); });
+      });
+    });
+    return { api: { messages: { create } } as unknown as Anthropic, create };
+  };
+  it("평범한 대화(none)는 빠른 관찰을 쓰고 강한 관찰은 취소한다", async () => {
+    const { api, create } = apiBoth("none", "urgent");
+    const d = await anthropicDialogue(api, models).observe("sys", [{ role: "me", text: "피곤해요" }]);
+    expect(create.mock.calls.map((c) => c[0].model).sort()).toEqual(["fast", "strong"]);
+    expect(safetyOf(d.text)).toBe("none");
+    const strongOpts = create.mock.calls.find((c) => c[0].model === "strong")![1];
+    expect(strongOpts.signal?.aborted).toBe(true);
+  });
+  it.each(["check", "urgent", "broken", "fail"])("빠른 관찰이 %s 이면 강한 모델의 판단을 쓴다", async (first) => {
+    const { api } = apiBoth(first, "urgent");
+    const d = await anthropicDialogue(api, models).observe("sys", [{ role: "me", text: "…" }]);
+    expect(safetyOf(d.text)).toBe("urgent");
+  });
+  it("escalate 가 없으면(운영 기본) 한 번만 관찰한다", async () => {
+    const { api, create } = apiWith("check");
+    await anthropicDialogue(api).observe("sys", [{ role: "me", text: "…" }]);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create.mock.calls[0][0].model).toBe("claude-sonnet-5");
+  });
+});
+
+describe("AI 가 겪은 척하는 경험담은 다시 쓰게 한다(2026-12-12)", () => {
+  const plan = { action: "acknowledge" as const, question: null, bridge: null, reason: "t" };
+  const turns = [m("학부모 민원 때문에 지쳤어요")];
+  const issues = (text: string) => replyIssues({ text, complete: true }, plan, turns);
+  it.each([
+    "학부모 민원 때문에 지치셨겠어요. 저도 그런 일 겪으면 기운 쭉 빠지더라고요.",
+    "많이 지치셨겠어요, 저도 그런 날 있었어요.",
+    "제 경험으로는 그럴 때 잠깐 쉬는 게 도움이 됐어요.",
+    "저 같은 경우엔 산책을 했어요.",
+  ])("경험담: %s", (text) => expect(issues(text)).toContain("self-experience"));
+  it.each([
+    "많이 지치셨겠어요. 들으면서 저도 마음이 쓰이네요.",
+    "그런 날 있죠. 오늘은 정말 길었겠어요.",
+    "저도 응원할게요, 천천히 이야기해 주세요.",
+  ])("공감은 그대로: %s", (text) => expect(issues(text)).not.toContain("self-experience"));
+  it("인물 말투에 경험담을 시키는 문구가 없다", async () => {
+    const { CHARACTERS } = await import("./characters");
+    for (const c of CHARACTERS) {
+      const tone = c.persona.split("\n").find((l) => l.startsWith("말투:")) ?? "";
+      expect(tone).not.toMatch(/저도 그런 날 있었어요|제 경험으로는/);
+    }
   });
 });

@@ -3,6 +3,8 @@
 import Village from "../village/Village";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { walkOpenHere } from "./walk/walk-gate";
 import { SOUND_PREF_KEY, SPACE_ROOMS, fitRoomVideo, parseSoundPref, setVolume, spaceRoom, toggleSound, type SoundPref, type SpaceId, type SpaceRoom } from "./space";
 import { sx } from "./sx";
 import { createRoomPlayback, createRoomPlaylist, playlistStart, type RoomPlayback, type RoomPlaylist } from "./room-playback";
@@ -146,10 +148,15 @@ function savePref(p: SoundPref) {
 }
 
 const GUEST: SpaceWho = { guest: true, loginId: "" };
+/** 마음 산책(2026-12-12 사용자 "마음쉼터에 만들어서 넣어") — 3D 장면은 들어갈 때만 불러온다(three.js 무게) · 앱 화면 틀 안에서 열고 문 앞에서 나가면 쉼터로 */
+const WalkView = dynamic(() => import("./walk/WalkProto"), { ssr: false, loading: () => <div style={sx("position:fixed; inset:0; z-index:1500; display:flex; align-items:center; justify-content:center; background:#e4ece6; color:#5f7f6e; font-size:13px")}>마음 산책을 준비하고 있어요…</div> });
 
 export function SpaceSheet({ onClose, who = GUEST, mapFirst = true }: { onClose: () => void; who?: SpaceWho; mapFirst?: boolean }) {
   const [roomId, setRoomId] = useState<SpaceId | null>(null);
   const [listMode, setListMode] = useState(false);
+  const [walking, setWalking] = useState(false);
+  const [walkOpen, setWalkOpen] = useState(false);
+  useEffect(() => { setWalkOpen(walkOpenHere()); }, []); // 열지 말지는 walk-gate 한 곳에서
   const together = spaceRealtimeReady();
   // 함께 머물 나(캐릭터 + 내가 지은 이름 · 2026-11-20) — 진짜는 서버(space_profiles), 기기 사본으로 먼저 보여 주고 서버로 맞춘다
   const [profile, setProfile] = useState<SpaceProfile | null>(() => (together && typeof window !== "undefined" ? loadProfileLocal(who) : null));
@@ -167,6 +174,10 @@ export function SpaceSheet({ onClose, who = GUEST, mapFirst = true }: { onClose:
   }, [together, who.guest, who.loginId]);
   const saved = (p: SpaceProfile) => { setProfile(p); setChanging(false); };
   // The village keeps its renderer mounted for walking through buildings and sitting in place.
+  // 마음 산책(2026-12-12 사용자 "마음쉼터에서 오늘 한 걸 새로운 메뉴로 해서 추가해") — 마을 아래 메뉴·목록 카드에서 연다.
+  // 마을 위에 화면 가득 띄우고(마을은 멈춰 둔 채 그대로) 문 앞에서 나가면 마을로 돌아온다.
+  const startWalk = () => { primeSpeech(); setWalking(true); };
+  const walkLayer = walking ? <WalkView initialMe={profile?.avatar ?? "haneul"} onExit={() => setWalking(false)} /> : null; // 마을과 같은 내 캐릭터
   const enter = (r: SpaceRoom) => {
     if (r.sound) primeAudio();
     if (r.voiceGuide) primeSpeech();
@@ -174,12 +185,14 @@ export function SpaceSheet({ onClose, who = GUEST, mapFirst = true }: { onClose:
   };
   if (mapFirst && !listMode) return (
     <div data-space-village style={sx("position:fixed; inset:0; z-index:1500; background:#70838b")}>
-      <Village onClose={onClose} onList={() => setListMode(true)} avatarId={profile?.avatar ?? "haneul"} active={!changing} onProfile={together ? () => setChanging(true) : undefined} />
+      <Village onClose={onClose} onList={() => setListMode(true)} avatarId={profile?.avatar ?? "haneul"} active={!changing && !walking} onProfile={together ? () => setChanging(true) : undefined} onWalk={walkOpen ? startWalk : undefined} />
       {changing && <div role="dialog" aria-modal="true" aria-label="마을 캐릭터 고르기" style={sx("position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:min(360px,calc(100% - 32px)); max-height:85dvh; overflow:auto; padding:22px; border-radius:22px; background:#faf7ed; box-shadow:0 12px 80px #20372b66")}>
         <ProfileEditor who={who} initial={profile} onSaved={saved} onCancel={() => setChanging(false)} />
       </div>}
+      {walkLayer}
     </div>
   );
+  if (walkLayer) return walkLayer;
   if (roomId) return <RoomView key={roomId} room={spaceRoom(roomId)} onBack={() => setRoomId(null)} together={together ? { who, profile, onProfile: saved } : null} />;
   const mine = avatarOf(profile?.avatar);
 
@@ -192,7 +205,7 @@ export function SpaceSheet({ onClose, who = GUEST, mapFirst = true }: { onClose:
         {mapFirst && listMode && <button type="button" onClick={() => setListMode(false)} style={sx("border:0; border-radius:20px; padding:8px 12px; background:#e2e8d8; color:#49624b; font-size:11px; cursor:pointer")}>마을 지도</button>}
         <div style={sx("flex:1; min-width:0; display:flex; flex-direction:column; gap:2px")}>
           <div style={sx("font-size:15px; font-weight:700; color:#2d5c6e")}>🕯️ 마음 쉼터</div>
-          <div style={sx("font-size:11px; color:#8ba8b3")}>불당 · 교회 · 성당 · 명상룸</div>
+          <div style={sx("font-size:11px; color:#8ba8b3")}>불당 · 교회 · 성당 · 명상룸{walkOpen ? " · 마음 산책" : ""}</div>
         </div>
       </div>
       <div style={sx("flex:1; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:14px; padding:20px 20px 28px")}>
@@ -217,6 +230,18 @@ export function SpaceSheet({ onClose, who = GUEST, mapFirst = true }: { onClose:
           </div>
         )}
         <div style={sx("text-align:center; font-size:13.5px; color:#6b8c9a; line-height:1.6; text-wrap:pretty")}>머물고 싶은 곳을 골라 주세요.</div>
+        {walkOpen && (
+          <div data-space-walk role="button" tabIndex={0} onClick={startWalk} onKeyDown={(e) => { if (e.key === "Enter") startWalk(); }}
+            style={sx("flex:none; cursor:pointer; position:relative; display:flex; flex-direction:column; border-radius:18px; overflow:hidden; border:1.5px solid #b9d6c4; background:#fff; box-shadow:0 4px 12px rgba(80,140,100,0.12)")}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/wellness/images/walk-poster.jpg" alt="" style={sx("display:block; width:100%; aspect-ratio:16/10; object-fit:cover; background:#cfe3d4")} />
+            <span style={sx("position:absolute; top:10px; left:10px; padding:3px 9px; border-radius:999px; background:rgba(255,255,255,0.92); color:#4d7a5e; font-size:11px; font-weight:800")}>시험판</span>
+            <div style={sx("display:flex; flex-direction:column; gap:2px; padding:10px 12px 12px")}>
+              <div style={sx("font-size:15px; font-weight:800; letter-spacing:-0.01em; color:#3f6e52")}>🌿 마음 산책</div>
+              <div style={sx("font-size:12px; font-weight:500; line-height:1.45; color:#6b8c7a")}>AI 상담사와 숲길·바닷가·꽃밭·모닥불 곁을 걸으며 이야기해요.</div>
+            </div>
+          </div>
+        )}
         <div style={sx("display:grid; grid-template-columns:repeat(2, 1fr); gap:12px")}>
           {SPACE_ROOMS.map((r) => (
             <div key={r.id} data-space-room={r.id} onClick={() => enter(r)} style={sx("cursor:pointer; display:flex; flex-direction:column; border-radius:18px; overflow:hidden; border:1.5px solid #c4b8ec; background:#fff; box-shadow:0 4px 12px rgba(110,95,190,0.10)")}>

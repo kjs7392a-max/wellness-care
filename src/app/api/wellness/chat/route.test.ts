@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-const mocks = vi.hoisted(() => ({ run: vi.fn() }));
+const mocks = vi.hoisted(() => ({ run: vi.fn(), dialogue: vi.fn((..._args: unknown[]) => ({})) }));
 vi.mock("@anthropic-ai/sdk", () => ({ default: class {} }));
-vi.mock("@/features/wellness/dialogue-anthropic", () => ({ anthropicDialogue: () => ({}) }));
+vi.mock("@/features/wellness/dialogue-anthropic", () => ({ anthropicDialogue: mocks.dialogue, DEFAULT_MODELS: { id: "strong" }, FAST_SAFE_MODELS: { id: "fast-safe" } }));
 vi.mock("@/features/wellness/dialogue-engine", () => ({ runDialogue: mocks.run }));
 import { POST } from "./route";
 import { HISTORY_LIMIT } from "@/features/wellness/chat-store";
 import { RISK_REPLY } from "@/features/wellness/risk";
 const request = (body: unknown) => new Request("http://localhost/api/wellness/chat", { method: "POST", body: JSON.stringify(body) });
-beforeEach(() => { vi.stubEnv("ANTHROPIC_API_KEY", "unit-test-placeholder"); mocks.run.mockReset(); });
+beforeEach(() => { vi.stubEnv("ANTHROPIC_API_KEY", "unit-test-placeholder"); mocks.run.mockReset(); mocks.dialogue.mockClear(); });
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 describe("대화 API 경계", () => {
   it("클라이언트가 보낸 분석이나 계획을 신뢰하지 않고, 응답에는 분석을 노출하지 않는다", async () => {
@@ -42,4 +42,25 @@ describe("대화 API 경계", () => {
   it("유효하지 않은 message 타입은 400", async () => {
     for (const body of [null, [], { message: {} }, { message: "" }]) expect((await POST(request(body))).status).toBe(400);
   });
+  it("운영은 빠른 관찰 + 안전 신호면 강한 판단(FAST_SAFE)을 쓰고, 운영에선 speed 로 바꿀 수 없다", async () => {
+    mocks.run.mockResolvedValue({ reply: "네." });
+    vi.stubEnv("VERCEL_ENV", "production");
+    await POST(request({ message: "피곤해요", speed: "fast" }));
+    expect(mocks.dialogue.mock.calls.at(-1)?.[1]).toEqual({ id: "fast-safe" });
+    vi.stubEnv("VERCEL_ENV", "preview");
+    await POST(request({ message: "피곤해요", speed: "strong" }));
+    expect(mocks.dialogue.mock.calls.at(-1)?.[1]).toEqual({ id: "strong" });
+  });
+  it("사용량(토큰 수)은 프리뷰에서 usage:true 일 때만 재고, 운영에선 재지도 돌려주지도 않는다", async () => {
+    mocks.run.mockResolvedValue({ reply: "네." });
+    vi.stubEnv("VERCEL_ENV", "production");
+    const prod = await (await POST(request({ message: "피곤해요", usage: true }))).json();
+    expect(prod).toEqual({ reply: "네." });
+    expect(mocks.dialogue.mock.calls.at(-1)?.[2]).toBeUndefined();
+    vi.stubEnv("VERCEL_ENV", "preview");
+    const pre = await (await POST(request({ message: "피곤해요", usage: true }))).json();
+    expect(pre).toEqual({ reply: "네.", usage: [] });
+    expect(typeof mocks.dialogue.mock.calls.at(-1)?.[2]).toBe("function");
+  });
 });
+
