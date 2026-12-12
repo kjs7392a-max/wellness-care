@@ -208,3 +208,27 @@ describe("빠른 관찰 + 안전 신호면 강한 모델로 다시 관찰(escala
     expect(create.mock.calls[0][0].model).toBe("claude-sonnet-5");
   });
 });
+
+describe("AI 가 겪은 척하는 경험담은 다시 쓰게 한다(2026-12-12)", () => {
+  const plan = { action: "acknowledge" as const, question: null, bridge: null, reason: "t" };
+  const turns = [m("학부모 민원 때문에 지쳤어요")];
+  const issues = (text: string) => replyIssues({ text, complete: true }, plan, turns);
+  it.each([
+    "학부모 민원 때문에 지치셨겠어요. 저도 그런 일 겪으면 기운 쭉 빠지더라고요.",
+    "많이 지치셨겠어요, 저도 그런 날 있었어요.",
+    "제 경험으로는 그럴 때 잠깐 쉬는 게 도움이 됐어요.",
+    "저 같은 경우엔 산책을 했어요.",
+  ])("경험담: %s", (text) => expect(issues(text)).toContain("self-experience"));
+  it.each([
+    "많이 지치셨겠어요. 들으면서 저도 마음이 쓰이네요.",
+    "그런 날 있죠. 오늘은 정말 길었겠어요.",
+    "저도 응원할게요, 천천히 이야기해 주세요.",
+  ])("공감은 그대로: %s", (text) => expect(issues(text)).not.toContain("self-experience"));
+  it("인물 말투에 경험담을 시키는 문구가 없다", async () => {
+    const { CHARACTERS } = await import("./characters");
+    for (const c of CHARACTERS) {
+      const tone = c.persona.split("\n").find((l) => l.startsWith("말투:")) ?? "";
+      expect(tone).not.toMatch(/저도 그런 날 있었어요|제 경험으로는/);
+    }
+  });
+});
