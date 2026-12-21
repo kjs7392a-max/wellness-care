@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { sx } from "./sx";
 import { shouldSubmitChatKey } from "./chat-input";
 import { StretchVideo } from "./StretchVideo";
@@ -196,6 +196,9 @@ function stampAt(n: number, ref?: Date): string {
   const hh = h % 12 === 0 ? 12 : h % 12;
   return `${ampm} ${hh}:${String(m).padStart(2, "0")}`;
 }
+
+/** 로그인 화면 바탕(2026-12-21) — 아래 기준으로 맞춰 사람·고양이가 늘 보이게. */
+const LOGIN_BG: CSSProperties = { background: `#0098b4 url(${IMG}/login-bg.jpg) center bottom / cover no-repeat` };
 
 export default function WellnessApp() {
   const [walkSearch, setWalkSearch] = useState<{
@@ -623,9 +626,9 @@ export default function WellnessApp() {
   return (
     <div className="wc-stage">
       <div className="wc-frame">
-        <div className="wc-screen">
+        <div className="wc-screen" style={v.authed ? undefined : LOGIN_BG}>
           {/* 상태바 */}
-          <div style={sx("display:flex; align-items:center; justify-content:space-between; padding:14px 24px 6px; font-size:12px; font-weight:600; color:#2d5c6e; letter-spacing:0.02em; flex:none")}>
+          <div style={{ ...sx("display:flex; align-items:center; justify-content:space-between; padding:14px 24px 6px; font-size:12px; font-weight:600; letter-spacing:0.02em; flex:none"), color: v.authed ? "#2d5c6e" : "#fff" }}>
             <span>{nowTime}</span>
             <span style={{ opacity: 0.55 }}>●●●  ◗</span>
           </div>
@@ -672,13 +675,14 @@ export default function WellnessApp() {
     };
     return (
       <div style={sx("flex:1; display:flex; flex-direction:column; min-height:0")}>
-        <div style={sx("flex:1; display:flex; flex-direction:column; justify-content:center; gap:26px; padding:0 26px")}>
-          <div style={sx("display:flex; flex-direction:column; gap:14px")}>
-            <div style={sx("display:flex; align-items:center; gap:16px")}>
-              <div style={sx(`flex:none; width:78px; height:78px; border-radius:22px; overflow:hidden; box-shadow:0 10px 26px rgba(23,185,138,0.3); background:url(${IMG}/app-icon.png) center/cover`)} />
-              <div style={sx("flex:1; min-width:0; font-size:25px; font-weight:700; color:#2d5c6e; letter-spacing:-0.03em; line-height:1.35; text-wrap:pretty")}>안녕하세요<br />웰니스 케어입니다</div>
+        {/* 2026-12-21 사용자 지시: 창밖 바다 그림을 바탕으로. 글자·칸은 창 안 하늘에만 두고 아래쪽 사람·고양이는 가리지 않는다. */}
+        <div style={sx("flex:1; display:flex; flex-direction:column; justify-content:flex-start; gap:20px; padding:6vh 14% 0 20.5%")}>
+          <div style={sx("display:flex; align-items:center; gap:10px")}>
+            <div style={sx(`flex:none; width:56px; height:56px; border-radius:16px; overflow:hidden; box-shadow:0 8px 20px rgba(0,60,80,0.28); background:url(${IMG}/app-icon.png) center/cover`)} />
+            <div style={sx("flex:1; min-width:0; display:flex; flex-direction:column; gap:5px; color:#fff; text-shadow:0 1px 8px rgba(0,60,80,0.55)")}>
+              <div style={sx("font-size:21px; font-weight:700; letter-spacing:-0.03em; line-height:1.35")}>안녕하세요<br />웰니스 케어입니다</div>
+              <div style={sx("font-size:12.5px; font-weight:600; letter-spacing:-0.03em; line-height:1.5; white-space:nowrap")}>선생님의 하루를 대신 기억할게요.</div>
             </div>
-            <div style={sx("font-size:14px; color:#6b8c9a; line-height:1.65; text-wrap:pretty")}>선생님의 하루를 대신 기억할게요.</div>
           </div>
 
           <div style={sx("display:flex; flex-direction:column; gap:10px")}>
@@ -688,13 +692,13 @@ export default function WellnessApp() {
           </div>
 
           {/* 학교 계정·비밀번호 블록과 둘러보기 사이 구분선(글자 없이 선만 — 사용자 지시) */}
-          <div style={sx("height:1px; background:#c9d6dc")} />
+          <div style={sx("height:1px; background:rgba(255,255,255,0.6)")} />
 
           <div style={sx("display:flex; flex-direction:column; gap:10px")}>
-            <div onClick={doLogin} style={sx("cursor:pointer; text-align:center; padding:16px; border-radius:15px; background:#f4fafb; border:1px dashed #cfe6ee; font-size:14px; font-weight:600; color:#6b8c9a")}>계정 없이 둘러보기</div>
+            <div onClick={doLogin} style={sx("cursor:pointer; text-align:center; padding:16px; border-radius:15px; background:rgba(255,255,255,0.88); font-size:14px; font-weight:600; color:#2d5c6e")}>계정 없이 둘러보기</div>
           </div>
         </div>
-        <div style={sx("flex:none; padding:0 26px 30px; font-size:11.5px; color:#8ba8b3; line-height:1.65; text-wrap:pretty")}>로그인은 본인 확인만을 위해 쓰이고, 학교·교육청은 어떤 개인 기록도 볼 수 없습니다.</div>
+        <div style={sx("flex:none; padding:0 26px 14px; font-size:11.5px; font-weight:600; color:#5a4a40; line-height:1.6; text-wrap:pretty")}>로그인은 본인 확인만을 위해 쓰이고, 학교·교육청은 어떤 개인 기록도 볼 수 없습니다.</div>
       </div>
     );
   }
