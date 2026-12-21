@@ -628,11 +628,13 @@ export default function WellnessApp() {
     <div className={v.authed ? "wc-stage" : "wc-stage wc-login"}>
       <div className="wc-frame">
         <div className="wc-screen" style={v.authed ? undefined : LOGIN_BG}>
-          {/* 상태바 */}
-          <div className="wc-status" style={{ ...sx("display:flex; align-items:center; justify-content:space-between; padding:14px 24px 6px; font-size:12px; font-weight:600; letter-spacing:0.02em; flex:none"), color: v.authed ? "#2d5c6e" : "#fff" }}>
-            <span>{nowTime}</span>
-            <span style={{ opacity: 0.55 }}>●●●  ◗</span>
-          </div>
+          {/* 상태바 — 로그인 화면엔 없다(2026-12-21 사용자 지시: 시간·점 삭제) */}
+          {v.authed && (
+            <div style={sx("display:flex; align-items:center; justify-content:space-between; padding:14px 24px 6px; font-size:12px; font-weight:600; letter-spacing:0.02em; flex:none; color:#2d5c6e")}>
+              <span>{nowTime}</span>
+              <span style={{ opacity: 0.55 }}>●●●  ◗</span>
+            </div>
+          )}
 
           {!v.authed && renderLogin()}
           {v.onboarding && renderOnboarding()}
@@ -679,10 +681,10 @@ export default function WellnessApp() {
         {/* 2026-12-21 사용자 지시: 창밖 바다 그림을 바탕으로. 글자·칸은 창 안 하늘에만 두고 아래쪽 사람·고양이는 가리지 않는다. */}
         <div className="wc-login-body">
           <div style={sx("display:flex; align-items:center; gap:10px")}>
-            <div style={sx(`flex:none; width:56px; height:56px; border-radius:16px; overflow:hidden; box-shadow:0 8px 20px rgba(0,60,80,0.28); background:url(${IMG}/app-icon.png) center/cover`)} />
+            <div className="wc-login-icon" style={sx(`flex:none; width:56px; height:56px; border-radius:16px; overflow:hidden; box-shadow:0 8px 20px rgba(0,60,80,0.28); background:url(${IMG}/app-icon.png) center/cover`)} />
             <div style={sx("flex:1; min-width:0; display:flex; flex-direction:column; gap:5px; color:#fff; text-shadow:0 1px 8px rgba(0,60,80,0.55)")}>
-              <div style={sx("font-size:21px; font-weight:700; letter-spacing:-0.03em; line-height:1.35")}>안녕하세요<br />웰니스 케어입니다</div>
-              <div style={sx("font-size:12.5px; font-weight:600; letter-spacing:-0.03em; line-height:1.5; white-space:nowrap")}>선생님의 하루를 대신 기억할게요.</div>
+              <div className="wc-login-title" style={sx("font-size:21px; font-weight:700; letter-spacing:-0.03em; line-height:1.35; white-space:nowrap")}>안녕하세요<br />웰니스 케어입니다</div>
+              <div className="wc-login-sub" style={sx("font-size:12.5px; font-weight:600; letter-spacing:-0.03em; line-height:1.5; white-space:nowrap")}>선생님의 하루를 대신 기억할게요.</div>
             </div>
           </div>
 
