@@ -199,7 +199,7 @@ function stampAt(n: number, ref?: Date): string {
 
 /** 로그인 화면 바탕(2026-12-21) — 아래 기준으로 맞춰 사람·고양이가 늘 보이게. */
 // 자리·크기는 화면 비율마다 달라서 globals.css 의 .wc-login 이 정한다.
-const LOGIN_BG: CSSProperties = { backgroundColor: "#0098b4", backgroundImage: `url(${IMG}/login-bg.jpg)` };
+const LOGIN_BG: CSSProperties = { backgroundColor: "#8cc8f4", backgroundImage: `url(${IMG}/login-bg.jpg)` };
 
 export default function WellnessApp() {
   const [walkSearch, setWalkSearch] = useState<{
@@ -672,13 +672,13 @@ export default function WellnessApp() {
     };
     return (
       <div className="wc-login-scroll">
-        {/* 2026-12-21 사용자 지시: 창밖 바다 그림을 바탕으로. 글자·칸은 창 안 하늘에만 두고 아래쪽 사람·고양이는 가리지 않는다. */}
+        {/* 2026-12-21 사용자 지시: 들판 자전거 그림을 바탕으로(같은 날 바다 그림에서 교체). 자전거 탄 사람은 가리지 않는다. */}
         <div className="wc-login-body">
           <div style={sx("display:flex; align-items:center; gap:10px")}>
-            <div className="wc-login-icon" style={sx(`flex:none; width:56px; height:56px; border-radius:16px; overflow:hidden; box-shadow:0 8px 20px rgba(0,60,80,0.28); background:url(${IMG}/app-icon.png) center/cover`)} />
-            <div style={sx("flex:1; min-width:0; display:flex; flex-direction:column; gap:5px; color:#fff; text-shadow:0 1px 8px rgba(0,60,80,0.55)")}>
-              <div className="wc-login-title" style={sx("font-size:21px; font-weight:700; letter-spacing:-0.03em; line-height:1.35; white-space:nowrap")}>안녕하세요<br />웰니스 케어입니다</div>
-              <div className="wc-login-sub" style={sx("font-size:12.5px; font-weight:600; letter-spacing:-0.03em; line-height:1.5; white-space:nowrap")}>선생님의 하루를 대신 기억할게요.</div>
+            <div style={sx(`flex:none; width:56px; height:56px; border-radius:16px; overflow:hidden; box-shadow:0 8px 20px rgba(0,60,80,0.28); background:url(${IMG}/app-icon.png) center/cover`)} />
+            <div style={sx("flex:1; min-width:0; display:flex; flex-direction:column; gap:5px; color:#0f3556; text-shadow:0 0 10px rgba(255,255,255,0.55)")}>
+              <div style={sx("font-size:21px; font-weight:700; letter-spacing:-0.03em; line-height:1.35; white-space:nowrap")}>안녕하세요<br />웰니스 케어입니다</div>
+              <div style={sx("font-size:12.5px; font-weight:600; letter-spacing:-0.03em; line-height:1.5; white-space:nowrap")}>선생님의 하루를 대신 기억할게요.</div>
             </div>
           </div>
 
@@ -689,7 +689,7 @@ export default function WellnessApp() {
           </div>
 
           {/* 학교 계정·비밀번호 블록과 둘러보기 사이 구분선(글자 없이 선만 — 사용자 지시) */}
-          <div style={sx("height:1px; background:rgba(255,255,255,0.6)")} />
+          <div style={sx("height:1px; background:rgba(15,53,86,0.28)")} />
 
           <div style={sx("display:flex; flex-direction:column; gap:10px")}>
             <div onClick={doLogin} style={sx("cursor:pointer; text-align:center; padding:16px; border-radius:15px; background:rgba(255,255,255,0.88); font-size:14px; font-weight:600; color:#2d5c6e")}>계정 없이 둘러보기</div>
