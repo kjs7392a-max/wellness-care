@@ -74,3 +74,11 @@ a { color: #7a6bc4; text-decoration: none; }
   .wc-login-body { gap: 14px; padding-top: 7vh; }
   .wc-login-body input { padding-top: 12px !important; padding-bottom: 12px !important; }
 }
+/* 홈 — 작게 잡히는 휴대폰(사용자 폰 약 320×561)에서 문장 칸을 줄여 바로가기 단추 둘까지 한 화면에(2026-12-21 사용자 지시).
+   홈에서만. 라이프가이드의 같은 문장 화면은 그대로. */
+@media (max-width: 359px), (max-width: 480px) and (max-height: 599px) {
+  [data-role="home-scroll"] { gap: 8px !important; }
+  [data-role="home-sentences"] > div { gap: 6px !important; }
+  [data-role="home-sentences"] [data-role="sentence-card"] { gap: 5px !important; padding: 7px !important; }
+  [data-role="home-sentences"] [data-sentence] { padding: 6px 11px !important; font-size: 13px !important; line-height: 1.4 !important; }
+}
