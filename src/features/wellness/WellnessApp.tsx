@@ -695,7 +695,6 @@ export default function WellnessApp() {
             <div onClick={doLogin} style={sx("cursor:pointer; text-align:center; padding:16px; border-radius:15px; background:rgba(255,255,255,0.88); font-size:14px; font-weight:600; color:#2d5c6e")}>계정 없이 둘러보기</div>
           </div>
         </div>
-        <div style={sx("flex:none; padding:0 26px 14px; font-size:11.5px; font-weight:600; color:#5a4a40; line-height:1.6; text-wrap:pretty")}>로그인은 본인 확인만을 위해 쓰이고, 학교·교육청은 어떤 개인 기록도 볼 수 없습니다.</div>
       </div>
     );
   }
