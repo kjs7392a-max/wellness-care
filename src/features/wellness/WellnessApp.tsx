@@ -937,10 +937,11 @@ export default function WellnessApp() {
             🚫 월간 단추를 이 박스로 되돌리지 말 것 · 바로가기 둘을 가로로 나란히 두지 말 것. */}
         {/* 2026-11-29 사용자 지시: "데일리헬스케어 박스를 더 내려줘 · 상하 중심을 맞춰야" → 문장 박스 아래 남은 높이의 **가운데**에 바로가기 박스.
             화면이 짧아 남는 높이가 없으면 최소 간격(16px)만 두고 그대로 스크롤된다. 🚫 margin-top 고정값으로 되돌리지 말 것. */}
+        {/* 2026-12-21 사용자 지시: 바로가기 단추를 더 크게 — 최소 크기를 키우고, 화면이 길면 남는 높이만큼 더 커진다(박스 최대 166px). */}
         <div data-role="home-shortcuts-wrap" style={sx("flex:1 0 auto; display:flex; flex-direction:column; justify-content:center")}>
-        <div data-role="home-shortcuts" style={sx("display:flex; flex-direction:column; gap:7px; padding:10px 14px; border-radius:18px; background:#fff; border:1.5px solid #c7c0e8; box-shadow:0 6px 16px rgba(80,88,140,0.14)")}>
-          <div onClick={() => patch({ tab: "care" })} style={sx("cursor:pointer; text-align:center; padding:9px 8px; border-radius:12px; font-size:13.5px; font-weight:800; letter-spacing:-0.02em; white-space:nowrap; background:#d9f0ea; color:#2b7a6f; border:1.5px solid #bfe3d9; box-shadow:0 3px 10px rgba(58,163,154,0.14)")}>데일리헬스케어 바로가기 ›</div>
-          <div onClick={() => patch({ tab: "healing" })} style={sx("cursor:pointer; text-align:center; padding:9px 8px; border-radius:12px; font-size:13.5px; font-weight:800; letter-spacing:-0.02em; white-space:nowrap; background:#e6e0f8; color:#5f5397; border:1.5px solid #cfc4ef; box-shadow:0 3px 10px rgba(122,107,196,0.14)")}>라이프가이드 바로가기 ›</div>
+        <div data-role="home-shortcuts" style={sx("display:flex; flex-direction:column; flex:1 1 auto; max-height:166px; box-sizing:border-box; gap:8px; padding:10px 12px; border-radius:18px; background:#fff; border:1.5px solid #c7c0e8; box-shadow:0 6px 16px rgba(80,88,140,0.14)")}>
+          <div onClick={() => patch({ tab: "care" })} style={sx("flex:1 0 auto; display:flex; align-items:center; justify-content:center; cursor:pointer; padding:13px 8px; border-radius:14px; font-size:16px; font-weight:800; letter-spacing:-0.02em; white-space:nowrap; background:#d9f0ea; color:#2b7a6f; border:1.5px solid #bfe3d9; box-shadow:0 3px 10px rgba(58,163,154,0.14)")}>데일리헬스케어 바로가기 ›</div>
+          <div onClick={() => patch({ tab: "healing" })} style={sx("flex:1 0 auto; display:flex; align-items:center; justify-content:center; cursor:pointer; padding:13px 8px; border-radius:14px; font-size:16px; font-weight:800; letter-spacing:-0.02em; white-space:nowrap; background:#e6e0f8; color:#5f5397; border:1.5px solid #cfc4ef; box-shadow:0 3px 10px rgba(122,107,196,0.14)")}>라이프가이드 바로가기 ›</div>
         </div>
         </div>
 
