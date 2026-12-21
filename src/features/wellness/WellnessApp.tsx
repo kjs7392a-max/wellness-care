@@ -614,7 +614,6 @@ export default function WellnessApp() {
     return { roleKey, role, authed, onboarding, tier, parqAll, delayOn, delayMsg, choices, slot, wx, feelsTxt, item, itemTitle, isWeekend, libList, totals, answered, cond };
   }
 
-  const nowTime = `${s.now.getHours()}:${String(s.now.getMinutes()).padStart(2, "0")}`;
   const days = ["일", "월", "화", "수", "목", "금", "토"];
   const todayLabel = `${s.now.getMonth() + 1}월 ${s.now.getDate()}일 ${days[s.now.getDay()]}요일`;
   const chatDateLabel = `${s.now.getFullYear()}년 ${s.now.getMonth() + 1}월 ${s.now.getDate()}일 ${days[s.now.getDay()]}요일`;
@@ -628,13 +627,8 @@ export default function WellnessApp() {
     <div className={v.authed ? "wc-stage" : "wc-stage wc-login"}>
       <div className="wc-frame">
         <div className="wc-screen" style={v.authed ? undefined : LOGIN_BG}>
-          {/* 상태바 — 로그인 화면엔 없다(2026-12-21 사용자 지시: 시간·점 삭제) */}
-          {v.authed && (
-            <div style={sx("display:flex; align-items:center; justify-content:space-between; padding:14px 24px 6px; font-size:12px; font-weight:600; letter-spacing:0.02em; flex:none; color:#2d5c6e")}>
-              <span>{nowTime}</span>
-              <span style={{ opacity: 0.55 }}>●●●  ◗</span>
-            </div>
-          )}
+          {/* 휴대폰 흉내 줄(시간·점)은 2026-12-21 사용자 지시로 모든 화면에서 삭제 — 내용이 맨 위에 붙지 않게 여백만 */}
+          {v.authed && <div style={sx("flex:none; height:14px")} />}
 
           {!v.authed && renderLogin()}
           {v.onboarding && renderOnboarding()}
