@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import dynamic from "next/dynamic";
 import { sx } from "./sx";
 import { shouldSubmitChatKey } from "./chat-input";
 import { StretchVideo } from "./StretchVideo";
@@ -49,6 +50,9 @@ import { ONBOARD_STORE_KEY, onboardIdFor, parseOnboardStore, recordFor, savedDat
 import { canGoNext, canGoPrev, mockRecordsUntil, monthRange, monthSummary, weekConditions, ymAdd, ymLabel, ymOf, type YearMonth } from "./monthly";
 
 const IMG = "/wellness/images";
+
+// 마음 산책을 기존 AI 채팅 입구에 연결한다. 3D 코드는 사용자가 열 때만 다운로드.
+const MindWalk = dynamic(() => import("./walk/WalkProto"), { ssr: false, loading: () => <div style={sx("position:absolute; inset:0; z-index:30; display:flex; align-items:center; justify-content:center; background:#e4ece6; color:#5f7f6e")}>마음 산책을 준비하고 있어요…</div> });
 
 // 온보딩 마지막 장의 번호(= 여기서 「시작하기」를 누르면 앱으로 들어간다).
 // 2026-09-13: 장 번호를 손으로 적지 말 것 — 순서가 바뀌면 조용히 엉뚱한 장을 가리킨다.
@@ -100,7 +104,7 @@ interface State {
    * 홈 · 데일리케어(신체·마음 카드) · my(월간 기록). 홈의 「기록 보기」 버튼도 같은 화면을 시트로 연다(주간 시트는 2026-09-17 삭제).
    */
   tab: "home" | "care" | "healing" | "my";
-  sheet: null | "library" | "content" | "mind" | "talk" | "picture" | "picture-test" | "condition" | "month" | "settings" | "persona" | "personaPick" | "personaResult" | "directing" | "space";
+  sheet: null | "library" | "content" | "mind" | "talk" | "picture" | "picture-test" | "condition" | "month" | "settings" | "persona" | "personaPick" | "personaResult" | "directing" | "space" | "walk";
   /**
    * 마음 성향 — 답(40) · 지금 보는 문항 · 결과(기기 메모리). 유형은 「내 성향」 정보 카드·결과 시트에만 쓴다 — 2026-10-24: 오늘의 추천(해볼 것·마음카드 피드백)은 성향이 아니라 상태로 정한다.
    * 2026-09-19: 결과는 테스트(lean 있음) 또는 **직접 선택**(lean null · `personaPick` 시트) — 사용자 "직접 선택하게 하고 테스트는 모르면".
@@ -654,6 +658,7 @@ export default function WellnessApp() {
           {s.sheet === "personaResult" && renderPersonaResult()}
           {s.sheet === "directing" && renderDirectingSheet()}
           {s.sheet === "space" && <SpaceSheet onClose={() => patch({ sheet: null })} who={{ guest: s.guest, loginId: s.loginId }} />}
+           {s.sheet === "walk" && <MindWalk embedded onExit={() => patch({ sheet: null })} />}
         </div>
       </div>
     </div>
@@ -984,7 +989,7 @@ export default function WellnessApp() {
         <div style={sx("flex:none; display:flex; flex-direction:column; gap:16px; padding:14px 0 22px")}>
           {/* 2026-11-29 사용자 지시: 「마음 건강 케어」 카드를 위로 — 순서 = 마음 → 신체. 🚫 신체를 다시 위로 올리지 말 것(가드). */}
           <div data-box="mind" style={sx("display:flex; flex-direction:column; gap:16px; padding:22px 18px 18px; border-radius:22px; background:linear-gradient(120deg,#e8f3ff 0%,#ede7fb 100%); border:1px solid #d2cbf0; box-shadow:0 10px 24px rgba(110,95,190,0.26), 0 2px 6px rgba(110,95,190,0.16)")}>
-          <div onClick={() => patch({ sheet: "mind" })} style={sx("cursor:pointer; display:flex; align-items:center; gap:14px")}>
+          <div onClick={() => patch({ sheet: "walk" })} style={sx("cursor:pointer; display:flex; align-items:center; gap:14px")}>
             <div style={sx(`width:50px; height:50px; flex:none; border-radius:50%; overflow:hidden; background:url(${IMG}/icon-mind.png) center/cover`)} />
             <div style={sx("flex:1; min-width:0; display:flex; flex-direction:column; gap:4px")}>
               <div style={sx("font-size:16px; font-weight:700; color:#4a3f80; line-height:1.5; word-break:keep-all; text-wrap:pretty")}>정신과 전문의와 임상심리사가 만든 마음 건강 케어</div>
@@ -998,7 +1003,7 @@ export default function WellnessApp() {
               🚫 다시 가로 두 칸으로 되돌리지 말 것(가드). */}
           <div style={sx("display:flex; flex-direction:column; gap:10px")}>
             {[
-              { id: "talk", emoji: "💬", label: "전문가가 만든 AI 상담 챗봇 로봇", hint: "말이나 글로 편하게 · 답은 글로 와요", go: () => patch({ sheet: "mind" }) },
+              { id: "talk", emoji: "🌿", label: "마음 산책", hint: "AI 상담사와 함께 걸으며 마음을 나눠요", go: () => patch({ sheet: "walk" }) },
               { id: "card", emoji: "🎨", label: "오늘의 마음카드", hint: "그림 속 장면으로 마음을 돌아보고 나에게 맞는 쉼 찾기", go: () => patch({ sheet: "picture" }) },
               // 2026-11-08 사용자 지시: 불당·교회·성당·명상룸 영상 공간 — 「마음 쉼터」(SpaceSheet.tsx · 규칙 space.ts).
               { id: "space", emoji: "🕯️", label: "마음 쉼터", hint: "불당 · 교회 · 성당 · 명상룸에서 잠시 머물기", go: () => patch({ sheet: "space" }) },
@@ -1775,7 +1780,7 @@ export default function WellnessApp() {
       { label: "오늘 " + v.itemTitle + " 해보기", go: () => patch({ sheet: "content" }) },
     ];
     const mindActions = [
-      { label: "「전문가가 만든 AI 상담 챗봇 로봇」에서 요즘 이야기 꺼내보기", go: () => patch({ sheet: "talk" }) },
+      { label: "「마음 산책」에서 AI 상담사와 함께 이야기하기", go: () => patch({ sheet: "walk" }) },
       { label: "오늘의 마음카드로 지금 마음 확인하기", go: () => patch({ sheet: "picture" }) },
     ];
     const heavyRatio = M.pictureDays ? M.heavyDays / M.pictureDays : 0;
