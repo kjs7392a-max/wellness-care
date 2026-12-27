@@ -4,7 +4,6 @@ import Village from "../village/Village";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { walkOpenHere } from "./walk/walk-gate";
 import { SOUND_PREF_KEY, SPACE_ROOMS, fitRoomVideo, parseSoundPref, setVolume, spaceRoom, toggleSound, type SoundPref, type SpaceId, type SpaceRoom } from "./space";
 import { sx } from "./sx";
 import { createRoomPlayback, createRoomPlaylist, playlistStart, type RoomPlayback, type RoomPlaylist } from "./room-playback";
@@ -155,8 +154,8 @@ export function SpaceSheet({ onClose, who = GUEST, mapFirst = true }: { onClose:
   const [roomId, setRoomId] = useState<SpaceId | null>(null);
   const [listMode, setListMode] = useState(false);
   const [walking, setWalking] = useState(false);
-  const [walkOpen, setWalkOpen] = useState(false);
-  useEffect(() => { setWalkOpen(walkOpenHere()); }, []); // 열지 말지는 walk-gate 한 곳에서
+  // 마음 산책은 AI 상담 챗봇 로봇 자리로 이동. 기존 쉼터에는 중복 노출하지 않는다.
+  const walkOpen = false;
   const together = spaceRealtimeReady();
   // 함께 머물 나(캐릭터 + 내가 지은 이름 · 2026-11-20) — 진짜는 서버(space_profiles), 기기 사본으로 먼저 보여 주고 서버로 맞춘다
   const [profile, setProfile] = useState<SpaceProfile | null>(() => (together && typeof window !== "undefined" ? loadProfileLocal(who) : null));
