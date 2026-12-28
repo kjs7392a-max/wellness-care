@@ -13,7 +13,7 @@ import {dragOrbit,orbitOffset} from './camera-orbit';
 import {SEATS,seatOf,roomAt,floorHeight,interiorEntry,toWorld,OUTDOOR_EDGES,type Seat,PLACES,START,NODES,EDGES,pathBetween,closestEdge,walkable,nearbyRoom,moveToward,distance,avatarModel,placeOf,type Point,type RoomId} from './navigation';
 export interface VillageFrame{position:Point;moving:boolean;near:RoomId|null;destination:RoomId|null;remaining:number;room:RoomId|null;seat:string|null;posture:'standing'|'praying'|'bowing'|'sitting'|'seated'|'rising'}
 export interface LabelPoint{id:RoomId;x:number;y:number;visible:boolean;seat?:string}
-export interface VillageStage{go(id:RoomId):void;pause():void;resume():void;setActive(on:boolean):void;canEnter(id:RoomId):boolean;enter(id:RoomId):void;sit(id:string):void;stand():void;exit():void;sitHere():void;manual(key:string,on:boolean):void;setAvatar(id:string):void;dispose():void}
+export interface VillageStage{go(id:RoomId):void;pause():void;resume():void;setActive(on:boolean):void;canEnter(id:RoomId):boolean;enter(id:RoomId):void;sit(id:string):void;autoSeat():void;stand():void;exit():void;sitHere():void;manual(key:string,on:boolean):void;setAvatar(id:string):void;dispose():void}
 export interface VillageEvents{frame(value:VillageFrame):void;labels(value:LabelPoint[]):void;loading(done:number,total:number):void;ready():void;error():void}
 export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avatarId='haneul'):VillageStage{
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.95;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
@@ -80,12 +80,33 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
  function play(action:T.AnimationAction|null,fade=.25){if(!action)return;for(const a of [walkAction,idleAction,sitAction,seatedAction,riseAction])if(a&&a!==action)a.fadeOut(fade);action.reset().fadeIn(fade).play()}
  function afterStanding(task:()=>void){if(posture==='standing'){task();return}pending=task;stand()}
  function travel(target:Point,id:RoomId|null,seat:Seat|null=null,followRoad=false){destination=id;route=followRoad&&id?destinationPath(position,id):freePath(position,target);index=0;moving=route.length>0;targetSeat=seat;turning=false;keys.clear();report()}
- function go(id:RoomId){if(!ready||!active)return;afterStanding(()=>travel(placeOf(id).door,id,null,true))}
+ function go(id:RoomId){
+  if(!ready||!active)return;
+  // 목적지 선택 시 별도 보행이나 '안으로 들어가기' 단계를 두지 않는다.
+  const arrive=()=>{
+   position={...interiorEntry(id)};
+   route=[];index=0;moving=false;destination=id;targetSeat=null;
+   chosenSeat=null;turning=false;keys.clear();cursorRing.visible=false;
+   posture='standing';postureTime=0;pending=null;
+   report();
+  };
+  afterStanding(arrive);
+ }
  function enter(id:RoomId){if(!canEnter(id))return;travel(interiorEntry(id),id);yaw=-placeOf(id).yaw;report()}
  function canEnter(id:RoomId){return ready&&active&&posture==='standing'&&!moving&&keys.size===0&&!roomAt(position)&&nearbyRoom(position)===id}
  function sitHere(){if(!ready||!active)return;const seat=cursorSeat(position);if(seat)chooseSeat(seat)}
  function chooseSeat(seat:Seat){afterStanding(()=>{const path=cursorPath(position,seat);if(!path.length)return;destination=roomAt(seat.point);route=path;index=0;moving=true;targetSeat=seat;turning=false;keys.clear();cursorRing.position.set(seat.point.x,seat.number?seat.hipHeight-.13:floorHeight(seat.point)+.035,seat.point.z);cursorRing.visible=true;report()})}
  function sit(id:string){const seat=seatOf(id);if(!ready||!active||!seat||roomAt(position)!==seat.room)return;chooseSeat(seat)}
+ function autoSeat(){
+  if(!ready||!active)return;
+  const room=roomAt(position);
+  if(!room)return;
+  // 현재 인스턴스에서 점유 중인 자리(내가 사용 중인 자리 포함)를 제외한다.
+  // 실시간 인원 서버와 연동되지 않았으므로 다른 이용자의 점유는 판별하지 못한다.
+  const available=SEATS.filter(s=>s.room===room&&s.id!==chosenSeat?.id&&s.id!==targetSeat?.id);
+  const selected=available.sort((a,b)=>distance(position,a.approach)-distance(position,b.approach))[0];
+  if(selected)chooseSeat(selected);
+ }
  function stand(){if(posture==='standing'||posture==='rising')return;if(posture==='sitting'||posture==='praying'||posture==='bowing')return;posture='rising';postureTime=0;play(chosenSeat?.floor?idleAction:riseAction,chosenSeat?.floor?1.3:.25);report()}
  function exit(){const id=roomAt(position);if(!id||!ready||!active)return;afterStanding(()=>travel(placeOf(id).door,id))}
  const pause=()=>{moving=false;keys.clear();cursorRing.visible=false;report()};
@@ -137,8 +158,8 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   // Stop the camera before walls/roof instead of switching to another room scene.
   const eye=new T.Vector3(position.x,groundY+(r?2.25:1.8),position.z),direction=desired.clone().sub(eye),length=direction.length();raycaster.set(eye,direction.normalize());raycaster.far=length;const obstruction=raycaster.intersectObjects(buildingRoots,true).find(h=>h.distance>.12);if(obstruction)desired.copy(eye).addScaledVector(direction,Math.max(.25,obstruction.distance-.2));raycaster.far=Infinity;
   camera.position.lerp(desired,1-Math.exp(-dt*6));camera.lookAt(look);if(avatar)avatar.visible=camera.position.distanceTo(look)>.85;
-  for(const marker of seatMarkers)marker.visible=false;
+  for(const [i,marker] of seatMarkers.entries())marker.visible=!!inside&&SEATS[i].room===inside&&posture==='standing'&&!moving;
   const rect=canvas.getBoundingClientRect();events.labels([...PLACES.map(p=>{const v=new T.Vector3(p.position.x,p.labelHeight,p.position.z).project(camera);return {id:p.id,x:(v.x*.5+.5)*rect.width,y:(-.5*v.y+.5)*rect.height,visible:!inside&&v.z>-1&&v.z<1&&v.x>-1.3&&v.x<1.3&&v.y>-1.3&&v.y<1.3}}),...SEATS.map(s=>{const v=new T.Vector3(s.point.x,s.hipHeight+.25,s.point.z).project(camera);return {id:s.room,seat:s.id,x:(v.x*.5+.5)*rect.width,y:(-.5*v.y+.5)*rect.height,visible:s.room===inside&&posture==='standing'&&v.z>-1&&v.z<1&&Math.abs(v.x)<1&&Math.abs(v.y)<.9}})]);
   if(now-lastReport>150){report();lastReport=now}renderer.render(scene,camera)}frame=requestAnimationFrame(draw)}frame=requestAnimationFrame(draw);
- return {go,enter,sit,stand,exit,sitHere,pause,resume(){if(ready&&active&&route.length&&index<route.length){moving=true;report()}},setActive(on){active=on;if(!on)pause();else resize()},canEnter,manual(key,on){if(on&&ready&&active){if(posture!=='standing'){stand();return}targetSeat=null;turning=false;keys.add(key);moving=false;destination=null;route=[];index=0}else keys.delete(key)},setAvatar(id){void setAvatar(id)},dispose(){dead=true;avatarGeneration++;avatarAbort.abort();cancelAnimationFrame(frame);observer.disconnect();canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',cancelPointer);canvas.removeEventListener('pointerleave',cancelPointer);canvas.removeEventListener('wheel',wheel);canvas.removeEventListener('webglcontextlost',lost);window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',blur);document.removeEventListener('visibilitychange',visibility);mixer?.stopAllAction();if(avatar)mixer?.uncacheRoot(avatar);gardenCharacter?.dispose();scene.traverse(o=>{const m=o as T.Mesh;if(m.isMesh){resources.add(m.geometry);for(const mat of Array.isArray(m.material)?m.material:[m.material]){materials.add(mat);for(const v of Object.values(mat))if(v instanceof T.Texture)textures.add(v)}}});for(const g of resources)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();env.dispose();renderer.dispose()}};
+ return {go,enter,sit,autoSeat,stand,exit,sitHere,pause,resume(){if(ready&&active&&route.length&&index<route.length){moving=true;report()}},setActive(on){active=on;if(!on)pause();else resize()},canEnter,manual(key,on){if(on&&ready&&active){if(posture!=='standing'){stand();return}targetSeat=null;turning=false;keys.add(key);moving=false;destination=null;route=[];index=0}else keys.delete(key)},setAvatar(id){void setAvatar(id)},dispose(){dead=true;avatarGeneration++;avatarAbort.abort();cancelAnimationFrame(frame);observer.disconnect();canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',cancelPointer);canvas.removeEventListener('pointerleave',cancelPointer);canvas.removeEventListener('wheel',wheel);canvas.removeEventListener('webglcontextlost',lost);window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',blur);document.removeEventListener('visibilitychange',visibility);mixer?.stopAllAction();if(avatar)mixer?.uncacheRoot(avatar);gardenCharacter?.dispose();scene.traverse(o=>{const m=o as T.Mesh;if(m.isMesh){resources.add(m.geometry);for(const mat of Array.isArray(m.material)?m.material:[m.material]){materials.add(mat);for(const v of Object.values(mat))if(v instanceof T.Texture)textures.add(v)}}});for(const g of resources)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();env.dispose();renderer.dispose()}};
 }
