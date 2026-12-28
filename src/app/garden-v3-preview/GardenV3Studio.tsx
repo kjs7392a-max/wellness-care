@@ -4,6 +4,8 @@ import * as T from "three";
 import {GLTFLoader} from "three/examples/jsm/loaders/GLTFLoader.js";
 import {OrbitControls} from "three/examples/jsm/controls/OrbitControls.js";
 import GardenV3Village from "./GardenV3Village";
+import {Chibi} from "@/features/wellness/walk/walk-chibi";
+import {avatarOf} from "@/features/wellness/space-avatars";
 
 type Space="temple"|"church"|"cathedral"|"meditation";
 const ROOMS:{id:Space;name:string;detail:string}[]=[
@@ -91,6 +93,7 @@ function createScene(
   observer.observe(canvas);resize();
 
   let destroyed=false,frame=0,mixer:T.AnimationMixer|null=null,action:T.AnimationAction|null=null;
+  let templeChibi:Chibi|null=null,bowAge=-1;
   let actor:T.Object3D|null=null,building:T.Object3D|null=null;
   let roofs:T.Object3D[]=[];
   const destruct=(object:T.Object3D)=>{
@@ -121,7 +124,20 @@ function createScene(
     if(!destroyed)onError("건물 GLB를 불러오지 못했습니다: "+String(err));
   });
 
-  loader.load(asset("devotee"),gltf=>{
+  // Bring back the original cute character and the first, simple bow.
+  if(room==="temple"){
+    const def=avatarOf("haneul");
+    if(!def)onError("기본 캐릭터를 찾지 못했습니다.");
+    else{
+      templeChibi=new Chibi(def.id,def);
+      actor=templeChibi.root;
+      actor.position.set(0,.08,4.4);
+      actor.scale.setScalar(1.45);
+      actor.rotation.y=Math.PI;
+      scene.add(actor);
+      onLoad("캐릭터 · 간단한 절하기");
+    }
+  }else loader.load(asset("devotee"),gltf=>{
     if(destroyed){gltf.scene.traverse(n=>{if(n instanceof T.Mesh)n.geometry.dispose()});return}
     actor=gltf.scene;
     actor.position.set(0,0,room==="cathedral"?6:room==="church"?5:4.4);
@@ -147,6 +163,18 @@ function createScene(
     frame=requestAnimationFrame(render);
     const dt=Math.min(clock.getDelta(),.06);
     if(mixer)mixer.update(dt);
+    if(templeChibi){
+      templeChibi.pose.seated=false;templeChibi.pose.walking=false;
+      templeChibi.update(dt);
+      if(bowAge>=0){
+        bowAge+=dt;
+        // One short original-style bow: upright, bend, upright.
+        const progress=Math.min(1,bowAge/2.6);
+        const bend=Math.sin(Math.PI*progress)**2;
+        templeChibi.root.rotation.x=-bend*.68;
+        if(progress>=1){bowAge=-1;templeChibi.root.rotation.x=0;onBowFinished()}
+      }
+    }
     controls.update();
     renderer.render(scene,camera);
   };
@@ -154,7 +182,15 @@ function createScene(
 
   return {
     playBow(){
-      if(!action||!mixer||!actor)return false;
+      if(!actor)return false;
+      if(room==="temple"&&templeChibi){
+        bowAge=0;
+        controls.target.set(0,1.4,4.4);
+        camera.position.set(3.0,2.6,8.8);
+        controls.update();
+        return true;
+      }
+      if(!action||!mixer)return false;
       // The view must actually show the knees, head and both hands; a room-wide
       // shot makes even a correct motion essentially invisible.
       controls.target.set(actor.position.x,1.05,actor.position.z-.25);
@@ -187,8 +223,10 @@ function createScene(
       cancelAnimationFrame(frame);
       observer.disconnect();controls.dispose();
       if(mixer)mixer.stopAllAction();
+      if(templeChibi){templeChibi.dispose();templeChibi=null}
       if(building)destruct(building);
-      if(actor)destruct(actor);
+      if(actor&&room!=="temple")destruct(actor);
+      if(actor&&room==="temple")scene.remove(actor);
       ground.geometry.dispose();(ground.material as T.Material).dispose();
       path.geometry.dispose();(path.material as T.Material).dispose();
       renderer.dispose();
@@ -250,7 +288,7 @@ export default function GardenV3Studio(){
         <button onClick={()=>{const next=!showRoof;setShowRoof(next);stage.current?.exterior(next)}} style={{border:"1px solid #bdc7b9",background:"white",borderRadius:10,padding:10,cursor:"pointer",color:"#294532"}}>{showRoof?"실내 보기":"건물 외관 보기"}</button>
         <button onClick={()=>stage.current?.reset()} style={{border:"1px solid #bdc7b9",background:"white",borderRadius:10,padding:10,cursor:"pointer",color:"#294532"}}>카메라 초기화</button>
       </div>
-      {space==="temple"&&<div style={{marginTop:10,background:"#e7f0df",borderRadius:10,padding:9,fontSize:12,color:"#3c6045"}}>불상 앞에 서서 절할 수 있습니다. 절한 횟수: {bowCount}회</div>}
+      {space==="temple"&&<div style={{marginTop:10,background:"#e7f0df",borderRadius:10,padding:9,fontSize:12,color:"#3c6045"}}>처음 캐릭터의 간단한 절 동작 · 절한 횟수: {bowCount}회</div>}
       {space==="meditation"&&<div style={{fontSize:12,marginTop:10,color:"#537264"}}>명상 공간 3D 모델을 360도 둘러볼 수 있습니다.</div>}
       <p aria-live="polite" style={{fontSize:11,lineHeight:1.7,color:error?"#a83731":"#60796b",marginBottom:0}}>
         {error??(loading?"3D 모델을 불러오는 중…":lastAction||"모델 로딩 완료 · 마우스로 자유롭게 둘러보세요.")}
