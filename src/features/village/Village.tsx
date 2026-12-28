@@ -37,7 +37,7 @@ export default function Village({onClose,onList,onProfile,avatarId='haneul',acti
   {!ready&&!failed&&<section className={s.loading} role="status"><div className={s.loadingIcon}>⌂</div><h1>마음정원에 들어가고 있어요.</h1><p>건물과 정원의 3D 공간을 준비합니다.</p><div className={s.loadTrack}><i style={{width:`${load.done/load.total*100}%`}}/></div><small>{load.done} / {load.total}</small></section>}
   {failed&&<section className={s.error} role="alert"><h2>마을을 불러오지 못했어요.</h2><p>연결 상태와 브라우저의 그래픽 지원을 확인해 주세요.</p><button onClick={()=>window.location.reload()}>다시 불러오기</button><button onClick={onList}>공간 목록으로 보기</button></section>}
   {ready&&!failed&&<>
-   <div className={s.status} style={!frame.room&&!frame.moving?{bottom:pilotVillage?115:180}:undefined} aria-live="polite">
+   <div className={s.status} style={!frame.room&&!frame.moving?{bottom:pilotVillage?185:180}:undefined} aria-live="polite">
     {frame.moving ? <span>{frame.destination ? placeOf(frame.destination).name : landmarkOnRoute==='pond' ? '소원 연못' : landmarkOnRoute==='wish-stone' ? '소원 비석' : '선택한 공간'}으로 걸어가고 있어요.</span> : frame.room ? (frame.posture==='standing' && !frame.moving ?
       <>
        <span>{placeOf(frame.room).name} · 앉을 자리를 선택해 주세요.</span>
@@ -54,7 +54,7 @@ export default function Village({onClose,onList,onProfile,avatarId='haneul',acti
        <button type="button" onClick={()=>setShowSeats(v=>!v)} aria-expanded={showSeats}>자리 변경</button>
        <button type="button" onClick={()=>{setShowSeats(false);stage.current?.exit()}}>나가기</button>
       </> : <span>{placeOf(frame.room).name} · 자리로 이동하고 있어요.</span>)
-      : frame.landmark==='pond' ? <><span>소원 연못 · 잠시 마음을 쉬어가세요.</span><button type="button" onClick={()=>stage.current?.tossCoin()}>🪙 동전 던지기</button><span>던진 동전 {frame.coinCount}개 · 실제 결제 없이 마음만 담아요.</span></> : frame.landmark==='wish-stone' ? <><span>소원 비석 · 바라는 마음을 떠올려 보세요.</span><button type="button" onClick={()=>setWishMade(true)}>{wishMade?'소원을 마음에 담았어요':'소원 빌기'}</button></> : <span>{pilotVillage?'교회·성당·불당·명상룸으로 걸어가는 길에서 정원을 둘러보세요.':'건물이나 정원의 명소를 골라 걸어가 보세요.'}</span>}
+      : frame.landmark==='pond' ? <><span>소원 연못 · 동전을 던져 소원을 빌어 보세요.</span><button type="button" onClick={()=>stage.current?.tossCoin()}>🪙 동전 던지기 · {frame.coinCount}회</button><span>동전이 연못으로 날아가 물결이 퍼집니다 · 실제 결제 없음</span></> : frame.landmark==='wish-stone' ? <><span>소원 비석 · 바라는 마음을 떠올려 보세요.</span><button type="button" onClick={()=>setWishMade(true)}>{wishMade?'소원을 마음에 담았어요':'소원 빌기'}</button></> : <span>{pilotVillage?'교회·성당·불당·명상룸으로 걸어가는 길에서 정원을 둘러보세요.':'건물이나 정원의 명소를 골라 걸어가 보세요.'}</span>}
    </div>
    {pilotVillage && !!frame.room && !frame.moving && (
     <div role="group" aria-label="실내 카메라 방향 조작" style={{
@@ -80,7 +80,7 @@ export default function Village({onClose,onList,onProfile,avatarId='haneul',acti
       color:'#355142',display:'flex',flexDirection:'column',gap:6
     }}>
       <strong style={{fontSize:13}}>{frame.landmark==='pond'?'🪷 소원 연못':'🪨 소원 비석'}</strong>
-      <span style={{fontSize:11,lineHeight:1.6}}>{frame.landmark==='pond'?'연못을 지나며 마음속으로 소원을 빌어 보세요.':'잠시 바라는 마음을 떠올려 보세요.'}</span>
+      <span style={{fontSize:11,lineHeight:1.6}}>{frame.landmark==='pond'?'동전을 누르면 연못에 떨어지고 물결이 퍼집니다.':'잠시 바라는 마음을 떠올려 보세요.'}</span>
       {frame.landmark==='pond'?
         <button type="button" onClick={()=>stage.current?.tossCoin()} style={{cursor:'pointer',padding:'8px 11px',borderRadius:10,border:'1px solid #cbbda1',background:'#f3ebd8',color:'#4d654f'}}>동전 던지기 · {frame.coinCount}회</button>:
         <button type="button" onClick={()=>setWishMade(true)} style={{cursor:'pointer',padding:'8px 11px',borderRadius:10,border:'1px solid #cbbda1',background:'#f3ebd8',color:'#4d654f'}}>{wishMade?'마음에 담았어요':'조용히 소원 빌기'}</button>
@@ -100,15 +100,13 @@ export default function Village({onClose,onList,onProfile,avatarId='haneul',acti
       </div>
     </div>
    )}
-   {!frame.room && !frame.moving && frame.posture==='standing'&&<nav className={[s.destinations,onWalk?s.withWalk:''].join(' ')} style={{gridTemplateColumns:pilotVillage?'repeat(4,minmax(0,1fr))':'repeat(3,minmax(0,1fr))',width:'min(580px,calc(100% - 28px))'}} aria-label="마음정원 마을의 공간과 명소">
+   {!frame.room && !frame.moving && frame.posture==='standing'&&<nav className={[s.destinations,onWalk?s.withWalk:''].join(' ')} style={{gridTemplateColumns:'repeat(3,minmax(0,1fr))',width:'min(580px,calc(100% - 28px))'}} aria-label="마음정원 마을의 공간과 명소">
     {PLACES.map(p=><button key={p.id} onClick={()=>choose(p.id)} aria-pressed={frame.destination===p.id} className={frame.destination===p.id?s.selected:''}><BuildingIcon id={p.id}/><span>{p.name}</span></button>)}
-    {!pilotVillage && <>
-     <button type="button" onClick={()=>visit('pond')} aria-pressed={frame.landmark==='pond'}><span aria-hidden="true">🪷</span><span>소원 연못</span></button>
-     <button type="button" onClick={()=>visit('wish-stone')} aria-pressed={frame.landmark==='wish-stone'}><span aria-hidden="true">🪨</span><span>소원 비석</span></button>
-    </>}
+    <button type="button" onClick={()=>visit('pond')} aria-pressed={frame.landmark==='pond'}><span aria-hidden="true">🪷</span><span>소원 연못</span></button>
+    <button type="button" onClick={()=>visit('wish-stone')} aria-pressed={frame.landmark==='wish-stone'}><span aria-hidden="true">🪨</span><span>소원 비석</span></button>
     {onWalk&&<button data-village-walk onClick={()=>{stage.current?.pause();onWalk()}} className={s.walk} aria-label="마음정원 — AI 상담사와 이야기하기"><WalkIcon/><span>마음정원</span></button>}
    </nav>}
-   <p className={s.help}>{pilotVillage?"연못과 소원 비석은 가는 길에서 자연스럽게 만납니다. 가까이 가면 체험할 수 있어요.":"한 마을 안의 네 공간과 소원 연못·비석을 걸으며 둘러보세요."}</p>
+   <p className={s.help}>{pilotVillage?"소원 연못 선택 → 도착 → 동전 던지기를 눌러보세요.":"한 마을 안의 네 공간과 소원 연못·비석을 걸으며 둘러보세요."}</p>
   </>}
  </main>;
 }

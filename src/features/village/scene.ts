@@ -95,6 +95,21 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
  const rippleMat=new T.MeshBasicMaterial({color:'#f6edcb',transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false});materials.add(rippleMat);
  const rippleGeo=new T.RingGeometry(.92,1.01,64);resources.add(rippleGeo);
  const ripple=new T.Mesh(rippleGeo,rippleMat);ripple.rotation.x=-Math.PI/2;ripple.position.set(opts.pilotVillage?-6.6:-12,.08,opts.pilotVillage?11.4:14);ripple.visible=false;worldRoot.add(ripple);
+ // 3D coin physically travels from the avatar to the pond instead of an invisible click.
+ const coinGeo=new T.CylinderGeometry(.20,.20,.045,32);
+ const coinMat=material('#f2c34f',.34);coinMat.metalness=.66;
+ const flyingCoin=add(coinGeo,coinMat);
+ flyingCoin.visible=false;
+ const splashMat=new T.MeshBasicMaterial({color:'#dff7ff',transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false});
+ materials.add(splashMat);
+ const splashGeo=new T.SphereGeometry(.16,14,9);resources.add(splashGeo);
+ const splash=new T.Mesh(splashGeo,splashMat);splash.visible=false;
+ splash.position.set(opts.pilotVillage?-6.6:-12,.14,opts.pilotVillage?11.4:14);worldRoot.add(splash);
+ const ring2Geo=new T.RingGeometry(.54,.72,64);resources.add(ring2Geo);
+ const ring2Mat=new T.MeshBasicMaterial({color:'#f9ffff',transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false});materials.add(ring2Mat);
+ const ring2=new T.Mesh(ring2Geo,ring2Mat);ring2.rotation.x=-Math.PI/2;
+ ring2.position.set(splash.position.x,.12,splash.position.z);ring2.visible=false;worldRoot.add(ring2);
+ let coinFlight=-1,coinStart=new T.Vector3(),coinEnd=new T.Vector3();
  let rippleAge=100;
  const disposeLandscape=opts.pilotVillage?addGardenVillageDetails(worldRoot,random,height):null;
  // Buildings and foliage are the exported Blender models, not procedural stand-ins.
@@ -272,10 +287,18 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   afterStanding(start);
  }
  function tossCoin(){
-  if(landmark!=='pond'||!ready||!!roomAt(position))return;
+  // A nearby visitor can throw even if landmark state lags one render frame.
+  const pondCenter=opts.pilotVillage?{x:-6.6,z:11.4}:{x:-12,z:14};
+  if(!ready||!active||!!roomAt(position)||(landmark!=='pond'&&distance(position,pondCenter)>9))return;
+  if(coinFlight>=0)return;
+  landmark='pond';
   coinCount+=1;
-  // Visual ripple is animated in the existing render loop; no points or payments involved.
-  rippleAge=0;
+  coinFlight=0;
+  coinStart.set(position.x,1.25,position.z);
+  coinEnd.set(pondCenter.x,.10,pondCenter.z);
+  flyingCoin.position.copy(coinStart);
+  flyingCoin.visible=true;
+  rippleAge=100;
   report();
  }
  function exit(){
@@ -354,9 +377,29 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   }
   if(mixer&&walkAction&&idleAction){if(posture==='standing'&&didMove!==avatarMoving){play(didMove?walkAction:idleAction,.18)}avatarMoving=didMove;mixer.update(dt)}
   seasonal?.update(dt);
+  if(coinFlight>=0){
+   coinFlight+=dt;
+   const t=Math.min(1,coinFlight/1.03);
+   flyingCoin.position.lerpVectors(coinStart,coinEnd,t);
+   flyingCoin.position.y+=Math.sin(Math.PI*t)*2.6;
+   flyingCoin.rotation.set(t*Math.PI*10,0,t*Math.PI*7);
+   if(t>=1){flyingCoin.visible=false;coinFlight=-1;rippleAge=0}
+  }
   rippleAge+=dt;
-  ripple.visible=rippleAge<1.35;
-  if(ripple.visible){const progress=rippleAge/1.35;ripple.scale.setScalar(.5+progress*3);rippleMat.opacity=(1-progress)*.68}
+  ripple.visible=rippleAge<2.4;
+  if(ripple.visible){
+   const progress=rippleAge/2.4;
+   ripple.scale.setScalar(.4+progress*4.7);
+   rippleMat.opacity=(1-progress)*.9;
+   ripple.position.y=.11+progress*.015;
+  }
+  splash.visible=rippleAge<.65;
+  if(splash.visible){
+   const t=rippleAge/.65;splash.scale.setScalar(.6+Math.sin(Math.PI*t)*4);
+   splashMat.opacity=(1-t)*.86;
+  }
+  ring2.visible=rippleAge<1.6;
+  if(ring2.visible){ring2.scale.setScalar(.4+rippleAge*3);ring2Mat.opacity=(1-rippleAge/1.6)*.78}
   residents?.update(dt,position);
   if(gardenCharacter){
     gardenCharacter.pose.fullProstration=undefined;
