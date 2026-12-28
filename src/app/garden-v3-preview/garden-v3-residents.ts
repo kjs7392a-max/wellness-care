@@ -40,7 +40,7 @@ export function createGardenV3Residents(scene:T.Scene, scale=1.6){
     }else{
       root.position.copy(points[0]);root.position.y=.08;
     }
-    people.push({model,root,points,segment:Math.min(i%3,points.length-2),fraction:(i*.17)%1,speed:1.5+(i%4)*.35,pause:i*.08,rest,offset:i*1.43});
+    people.push({model,root,points,segment:Math.min(i%3,points.length-2),fraction:(i*.17)%1,speed:3.2+(i%4)*.45,pause:i*.08,rest,offset:i*1.43});
   }
   function update(dt:number,elapsed:number){
     for(const p of people){
