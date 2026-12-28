@@ -28,6 +28,7 @@ export function decorateGardenSeason(
  scene.background=new T.Color(colors.sky);
  if(scene.fog instanceof T.Fog)scene.fog.color.set(colors.fog);
  ground.color.set(colors.ground);
+ if(snow){ground.map=null;ground.needsUpdate=true}
  grass.color.set(colors.grass);
  flowers.visible=season==="spring"||season==="summer";
  // Existing paths, buildings, NPC routes, and all controls remain unchanged.
