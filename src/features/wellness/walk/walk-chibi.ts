@@ -136,6 +136,8 @@ export interface ChibiPose {
   /** 말하는 중(입이 움직인다) */
   talking: boolean;
   /** 시범 불당 절의 세부 관절 포즈. 다른 공간에서는 미사용. */
+  /** V3 최초 버전의 간단한 허리 숙임(0~1). 기존 캐릭터 기본 동작은 유지. */
+  simpleBow?: number;
   fullProstration?: {
     standing:number;
     prayer:number;
@@ -381,6 +383,17 @@ export class Chibi {
       this.armL.rotation.z = -.70 * prayer - .12 * lean;
       this.armR.rotation.z = .70 * prayer + .12 * lean;
       this.head.rotation.x -= .18 * lean;
+    } else if (p.simpleBow && p.simpleBow > 0) {
+      // Bend only at the torso while feet and hips stay grounded.
+      // This is the simple first temple bow, not a full prostration.
+      const a=Math.max(0,Math.min(1,p.simpleBow));
+      this.body.rotation.x=-.67*a;
+      this.body.position.y-=.065*a;
+      this.head.rotation.x=-.18*a;
+      this.armL.rotation.x=-.28*a;
+      this.armR.rotation.x=-.28*a;
+      this.armL.rotation.z=.2*a;
+      this.armR.rotation.z=-.2*a;
     } else {
       this.body.rotation.x = 0;
       this.armL.rotation.z = .12;
