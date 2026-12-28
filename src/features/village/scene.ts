@@ -4,6 +4,7 @@ import {Chibi} from '../wellness/walk/walk-chibi';
 import {createGardenResidents} from './garden-residents';
 import {buildGardenInterior, type GardenBuilding} from './garden-architecture';
 import {addGardenVillageDetails} from './garden-v2-landscape';
+import {decorateGardenSeason,koreanSeason} from './garden-seasons';
 import {avatarOf} from '../wellness/space-avatars';
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -121,6 +122,27 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
 });
  const trees:[number,number][]=[[-12,28],[13,30],[-17,15],[19,14],[-38,-8],[-39,-29],[-26,-39],[-21,-49],[-2,-51],[9,-52],[27,-49],[36,-35],[44,-18],[43,5],[-36,8],[34,25]];
  const treePromise=Promise.all([asset('maple-gold'),asset('maple-red')]).then(models=>{
+  // Existing GLB foliage and trunk use separate materials, so seasons tint leaves only.
+  const season=koreanSeason(),palette={
+    spring:['#f2bac8','#ebd1d7','#e6b5c4','#f1e1d2'],
+    summer:['#477e45','#6ca056','#82b46b','#568e50'],
+    autumn:['#b64b25','#e39e3a','#a63921','#e4b85c'],
+    winter:['#e8ece9','#d6e3e0','#c6d8d4','#f4f5f0']
+  }[season];
+  let foliageIndex=0;
+  for(const model of models)model.traverse(n=>{
+    const mesh=n as T.Mesh;
+    if(!mesh.isMesh)return;
+    const seasonalMaterial=(original:T.Material)=>{
+      if(!original.name.includes('Autumn foliage'))return original;
+      const next=original.clone() as T.MeshStandardMaterial;
+      next.color.set(palette[foliageIndex++%palette.length]);
+      if(season==='winter'){next.transparent=true;next.opacity=.12;next.depthWrite=false}
+      materials.add(next);
+      return next;
+    };
+    mesh.material=Array.isArray(mesh.material)?mesh.material.map(seasonalMaterial):seasonalMaterial(mesh.material);
+  });
   for(let i=0;i<trees.length;i++){const root=models[i%2].clone(true),[x,z]=trees[i];root.position.set(x,height(x,z),z);root.rotation.y=i*1.73;root.scale.setScalar(opts.pilotVillage?.55+(i%3)*.08:.9+(i%3)*.12);worldRoot.add(root)}
   // The original sixteen trees looked sparse. A surrounding canopy creates depth,
   // while preserving walkable routes, the wishing pond, building yards and plazas.
@@ -138,6 +160,7 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
    }
   }
  });
+ const seasonal=opts.pilotVillage?decorateGardenSeason(scene,worldRoot,koreanSeason(),groundMat,grassMat,flowers,trees.map(([x,z])=>({x,z})),random,height):null;
  const lampPromise=asset('garden-lamp').then(model=>{const positions:Point[]=[];for(const [a,b]of OUTDOOR_EDGES){const p=NODES[a],q=NODES[b],len=distance(p,q);for(let t=3;t<len-2;t+=9){const dx=(q.x-p.x)/len,dz=(q.z-p.z)/len;positions.push({x:p.x+dx*t-dz*2.4,z:p.z+dz*t+dx*2.4})}}for(const p of positions){const root=model.clone(true);root.position.set(p.x,0,p.z);worldRoot.add(root);const light=new T.PointLight('#ffd19a',2.4,5,2);light.position.set(p.x,1.1,p.z);worldRoot.add(light)}});
  const gatePromise=asset('garden-gate').then(root=>{root.position.set(0,0,26);worldRoot.add(root)});
  const residents=opts.pilotVillage?createGardenResidents(scene,villageScale,villageHeightScale):null;
@@ -158,7 +181,8 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
    if(avatar){person.remove(avatar);gardenCharacter?.dispose();gardenCharacter=null;mixer?.stopAllAction();if(mixer)mixer.uncacheRoot(avatar);}
    gardenCharacter=next;avatar=next.root;
    // 기존 마음정원과 같은 모델. 기존 마을 이동 경로·건물·상호작용은 보존.
-   avatar.scale.setScalar(.95*1.3);
+   // Increase actual 3D avatar visibility beyond the earlier unseen adjustment.
+   avatar.scale.setScalar(opts.pilotVillage?.95*1.3*1.3:.95);
    person.add(avatar);
    mixer=null;walkAction=null;idleAction=null;sitAction=null;seatedAction=null;riseAction=null;
    pose=null;ritualPose=null;avatarMoving=false;
@@ -166,11 +190,11 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   }catch{if(!dead)events.error()}
  }
  Promise.all([...buildingPromises,treePromise,lampPromise,gatePromise,setAvatar(avatarId,true)]).then(()=>{if(!dead){ready=true;events.ready()}}).catch(()=>{if(!dead)events.error()});
- let position:Point={...START},route:Point[]=[],index=0,moving=false,destination:RoomId|null=null,frame=0,last=performance.now(),lastReport=0,yaw=0,tilt=.42,zoom=7.3,dragging=false,didDrag=false,downX=0,downY=0,lastX=0,lastY=0;
+ let position:Point={...START},route:Point[]=[],index=0,moving=false,destination:RoomId|null=null,frame=0,last=performance.now(),lastReport=0,yaw=0,tilt=.42,zoom=5.2,dragging=false,didDrag=false,downX=0,downY=0,lastX=0,lastY=0;
  // Separate interactive camera orbit from avatar heading, so mouse drags cannot change walking controls.
  let orbitYaw=0,orbitTilt=.38,viewFocus:'avatar'|'altar'='avatar';
  const setViewFocus=(focus:'avatar'|'altar')=>{viewFocus=focus;orbitYaw=0;orbitTilt=.38};
- const resetView=()=>{viewFocus='avatar';orbitYaw=0;orbitTilt=.38;zoom=7.3};
+ const resetView=()=>{viewFocus='avatar';orbitYaw=0;orbitTilt=.38;zoom=5.2};
  let landmark:'pond'|'wish-stone'|null=null,landmarkTarget:'pond'|'wish-stone'|null=null,coinCount=0;
  let templeActivity:VillageFrame['templeActivity']=null,templeActivityTime=0;
  const keys=new Set<string>();
@@ -326,6 +350,7 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
    if(Math.abs(delta)<.035){person.rotation.y=targetSeat.yaw;chosenSeat=targetSeat;targetSeat=null;turning=false;posture=(!opts.pilotVillage&&ritualFor(roomAt(position)))?'praying':'sitting';postureTime=0;play(posture==='praying'?idleAction:chosenSeat.floor?seatedAction:sitAction,posture==='praying'?.25:chosenSeat.floor?1.6:.25);report()}
   }
   if(mixer&&walkAction&&idleAction){if(posture==='standing'&&didMove!==avatarMoving){play(didMove?walkAction:idleAction,.18)}avatarMoving=didMove;mixer.update(dt)}
+  seasonal?.update(dt);
   rippleAge+=dt;
   ripple.visible=rippleAge<1.35;
   if(ripple.visible){const progress=rippleAge/1.35;ripple.scale.setScalar(.5+progress*3);rippleMat.opacity=(1-progress)*.68}
@@ -408,5 +433,5 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   for(const marker of seatMarkers)marker.visible=false;
   const rect=canvas.getBoundingClientRect();events.labels([...PLACES.map(p=>{const v=new T.Vector3(p.position.x*villageScale,p.labelHeight*villageHeightScale,p.position.z*villageScale).project(camera);return {id:p.id,x:(v.x*.5+.5)*rect.width,y:(-.5*v.y+.5)*rect.height,visible:!inside&&v.z>-1&&v.z<1&&v.x>-1.3&&v.x<1.3&&v.y>-1.3&&v.y<1.3}}),...SEATS.map(s=>{const v=new T.Vector3(s.point.x*villageScale,(s.hipHeight+.25)*villageHeightScale,s.point.z*villageScale).project(camera);return {id:s.room,seat:s.id,x:(v.x*.5+.5)*rect.width,y:(-.5*v.y+.5)*rect.height,visible:s.room===inside&&posture==='standing'&&v.z>-1&&v.z<1&&Math.abs(v.x)<1&&Math.abs(v.y)<.9}})]);
   if(now-lastReport>150){report();lastReport=now}renderer.render(scene,camera)}frame=requestAnimationFrame(draw)}frame=requestAnimationFrame(draw);
- return {setViewFocus,resetView,templeAction,go,visitLandmark,tossCoin,enter,sit,autoSeat,stand,exit,sitHere,pause,resume(){if(ready&&active&&route.length&&index<route.length){moving=true;report()}},setActive(on){active=on;if(!on)pause();else resize()},canEnter,manual(key,on){if(on&&ready&&active){if(posture!=='standing'){stand();return}targetSeat=null;turning=false;keys.add(key);moving=false;destination=null;route=[];index=0}else keys.delete(key)},setAvatar(id){void setAvatar(id)},dispose(){dead=true;avatarGeneration++;avatarAbort.abort();cancelAnimationFrame(frame);observer.disconnect();canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',cancelPointer);canvas.removeEventListener('pointerleave',cancelPointer);canvas.removeEventListener('wheel',wheel);canvas.removeEventListener('webglcontextlost',lost);window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',blur);document.removeEventListener('visibilitychange',visibility);mixer?.stopAllAction();if(avatar)mixer?.uncacheRoot(avatar);gardenCharacter?.dispose();residents?.dispose();disposeLandscape?.();scene.traverse(o=>{const m=o as T.Mesh;if(m.isMesh){resources.add(m.geometry);for(const mat of Array.isArray(m.material)?m.material:[m.material]){materials.add(mat);for(const v of Object.values(mat))if(v instanceof T.Texture)textures.add(v)}}});for(const g of resources)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();env.dispose();renderer.dispose()}};
+ return {setViewFocus,resetView,templeAction,go,visitLandmark,tossCoin,enter,sit,autoSeat,stand,exit,sitHere,pause,resume(){if(ready&&active&&route.length&&index<route.length){moving=true;report()}},setActive(on){active=on;if(!on)pause();else resize()},canEnter,manual(key,on){if(on&&ready&&active){if(posture!=='standing'){stand();return}targetSeat=null;turning=false;keys.add(key);moving=false;destination=null;route=[];index=0}else keys.delete(key)},setAvatar(id){void setAvatar(id)},dispose(){dead=true;avatarGeneration++;avatarAbort.abort();cancelAnimationFrame(frame);observer.disconnect();canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',cancelPointer);canvas.removeEventListener('pointerleave',cancelPointer);canvas.removeEventListener('wheel',wheel);canvas.removeEventListener('webglcontextlost',lost);window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',blur);document.removeEventListener('visibilitychange',visibility);mixer?.stopAllAction();if(avatar)mixer?.uncacheRoot(avatar);gardenCharacter?.dispose();residents?.dispose();seasonal?.dispose();disposeLandscape?.();scene.traverse(o=>{const m=o as T.Mesh;if(m.isMesh){resources.add(m.geometry);for(const mat of Array.isArray(m.material)?m.material:[m.material]){materials.add(mat);for(const v of Object.values(mat))if(v instanceof T.Texture)textures.add(v)}}});for(const g of resources)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();env.dispose();renderer.dispose()}};
 }
