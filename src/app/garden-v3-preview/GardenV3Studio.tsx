@@ -3,6 +3,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import * as T from "three";
 import {GLTFLoader} from "three/examples/jsm/loaders/GLTFLoader.js";
 import {OrbitControls} from "three/examples/jsm/controls/OrbitControls.js";
+import GardenV3Village from "./GardenV3Village";
 
 type Space="temple"|"church"|"cathedral"|"meditation";
 const ROOMS:{id:Space;name:string;detail:string}[]=[
@@ -198,7 +199,9 @@ function createScene(
 export default function GardenV3Studio(){
   const canvas=useRef<HTMLCanvasElement>(null);
   const stage=useRef<SceneApi|null>(null);
-  const [space,setSpace]=useState<Space>("temple");
+  // Outdoors is the entry point. Every visit begins in the common garden.
+  const [space,setSpace]=useState<Space|null>(null);
+  const enterSpace=useCallback((id:Space)=>setSpace(id),[]);
   const [loading,setLoading]=useState(true);
   const [loaded,setLoaded]=useState<string[]>([]);
   const [error,setError]=useState<string|null>(null);
@@ -207,14 +210,16 @@ export default function GardenV3Studio(){
   const [bowing,setBowing]=useState(false);
   useEffect(()=>{
     const target=canvas.current;
-    if(!target)return;
+    if(!target||!space)return;
     let live=true;
+    const pieces=new Set<string>();
     setLoading(true);setError(null);setLoaded([]);setLastAction("");setBowing(false);
     try{
       stage.current=createScene(target,space,piece=>{
         if(!live)return;
-        setLoaded(old=>old.includes(piece)?old:[...old,piece]);
-        if(piece.includes("리깅"))setLoading(false);
+        pieces.add(piece);
+        setLoaded([...pieces]);
+        if(pieces.size>=2)setLoading(false);
       },message=>{if(live){setError(message);setLoading(false)}},()=>{if(live){setBowing(false);setLastAction("절을 마쳤습니다. 다시 절할 수 있습니다.")}});
     }catch(e){setError(String(e));setLoading(false)}
     return()=>{live=false;stage.current?.dispose();stage.current=null};
@@ -225,6 +230,7 @@ export default function GardenV3Studio(){
     if(accepted)setBowing(true);
     setLastAction(accepted?"절하고 있습니다.":"캐릭터를 불러오지 못했습니다.");
   },[]);
+  if(!space)return <GardenV3Village onEnter={enterSpace}/>;
   return <main style={{position:"fixed",inset:0,overflow:"hidden",background:"#d8e6dd",color:"#203b32",fontFamily:"Pretendard,system-ui,sans-serif"}}>
     <canvas ref={canvas} style={{width:"100%",height:"100%",display:"block",touchAction:"none",cursor:"grab"}} aria-label="Blender 3D 모델링 마음정원 V3. 드래그로 360도 회전하고 마우스 휠로 확대 축소합니다."/>
     <header style={{position:"absolute",top:16,left:16,right:16,display:"flex",justifyContent:"space-between",gap:12,alignItems:"start",pointerEvents:"none"}}>
@@ -233,13 +239,11 @@ export default function GardenV3Studio(){
         <h1 style={{fontSize:21,margin:"4px 0"}}>마음정원</h1>
         <p style={{fontSize:12,margin:0,color:"#547163"}}>각 공간을 천천히 둘러보고 마음을 쉬어가세요.</p>
       </div>
-      <a href="/garden-v2-preview" style={{pointerEvents:"auto",background:"rgba(247,248,239,.94)",padding:"10px 13px",borderRadius:12,color:"#2e4b3c",textDecoration:"none",fontSize:13}}>기존 V2로 돌아가기</a>
+      <button type="button" onClick={()=>{setSpace(null);setBowing(false)}} style={{pointerEvents:"auto",background:"rgba(247,248,239,.94)",border:"1px solid #c4d1c2",padding:"10px 13px",borderRadius:12,color:"#2e4b3c",fontSize:13,cursor:"pointer"}}>← 정원으로 돌아가기</button>
     </header>
     <aside style={{position:"absolute",top:132,left:16,width:"min(320px,calc(100vw - 32px))",maxHeight:"calc(100vh - 175px)",overflowY:"auto",background:"rgba(250,249,241,.95)",padding:14,borderRadius:18,boxShadow:"0 8px 35px #15342728"}}>
-      <strong style={{fontSize:13}}>머물고 싶은 공간</strong>
-      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginTop:10}}>
-        {ROOMS.map(r=><button type="button" key={r.id} onClick={()=>{setSpace(r.id);setShowRoof(false)}} style={{border:space===r.id?"2px solid #446c56":"1px solid #bbc6b5",background:space===r.id?"#e1eee0":"white",borderRadius:12,padding:"12px 9px",fontSize:14,fontWeight:space===r.id?700:500,cursor:"pointer",color:"#294532"}}>{r.name}</button>)}
-      </div>
+      <strong style={{fontSize:13}}>공간 안에서 머무르기</strong>
+      <p style={{fontSize:13,marginTop:10,color:"#315440",fontWeight:700}}>{ROOMS.find(r=>r.id===space)?.name}</p>
       <p style={{fontSize:12,lineHeight:1.6,color:"#6c7c70"}}>{ROOMS.find(s=>s.id===space)?.detail}</p>
       <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
         <button onClick={()=>{const next=!showRoof;setShowRoof(next);stage.current?.exterior(next)}} style={{border:"1px solid #bdc7b9",background:"white",borderRadius:10,padding:10,cursor:"pointer",color:"#294532"}}>{showRoof?"실내 보기":"건물 외관 보기"}</button>
