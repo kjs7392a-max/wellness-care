@@ -90,11 +90,28 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
  const asset=async(name:string)=>{const gltf=await loader.loadAsync('/wellness/village/'+name+'.glb');if(dead){disposeRoot(gltf.scene);throw Error('Disposed')}track(gltf.scene);loaded++;events.loading(loaded,9);return gltf.scene};
  const buildingPromises=PLACES.map(async p=>{const root=await asset(p.id);root.position.set(p.position.x,0,p.position.z);root.rotation.y=p.yaw;root.userData.room=p.id;root.traverse(o=>{o.userData.room=p.id});worldRoot.add(root);buildingRoots.push(root);const interiorLight=new T.PointLight('#ffd4a1',24,17,2);interiorLight.position.set(0,2.7,1);root.add(interiorLight)});
  const trees:[number,number][]=[[-12,28],[13,30],[-17,15],[19,14],[-38,-8],[-39,-29],[-26,-39],[-21,-49],[-2,-51],[9,-52],[27,-49],[36,-35],[44,-18],[43,5],[-36,8],[34,25]];
- const treePromise=Promise.all([asset('maple-gold'),asset('maple-red')]).then(models=>{for(let i=0;i<trees.length;i++){const root=models[i%2].clone(true),[x,z]=trees[i];root.position.set(x,height(x,z),z);root.rotation.y=i*1.73;root.scale.setScalar(.9+(i%3)*.12);worldRoot.add(root)}});
+ const treePromise=Promise.all([asset('maple-gold'),asset('maple-red')]).then(models=>{
+  for(let i=0;i<trees.length;i++){const root=models[i%2].clone(true),[x,z]=trees[i];root.position.set(x,height(x,z),z);root.rotation.y=i*1.73;root.scale.setScalar(opts.pilotVillage?.55+(i%3)*.08:.9+(i%3)*.12);worldRoot.add(root)}
+  // The original sixteen trees looked sparse. A surrounding canopy creates depth,
+  // while preserving walkable routes, the wishing pond, building yards and plazas.
+  if(opts.pilotVillage){
+   const placed:{x:number;z:number}[]=[];
+   for(let i=0;i<850&&placed.length<68;i++){
+    const x=(random()-.5)*100,z=32-random()*103,p={x,z};
+    if(walkable(p)||distance(p,NODES.plaza)<11||distance(p,{x:-12,z:14})<8)continue;
+    if(PLACES.some(site=>distance(p,site.position)<11)||placed.some(q=>distance(q,p)<3.5))continue;
+    const root=models[placed.length%2].clone(true);
+    root.position.set(x,height(x,z),z);
+    root.rotation.y=random()*Math.PI*2;
+    root.scale.setScalar(.55+random()*.32);
+    worldRoot.add(root);placed.push(p);
+   }
+  }
+ });
  const lampPromise=asset('garden-lamp').then(model=>{const positions:Point[]=[];for(const [a,b]of OUTDOOR_EDGES){const p=NODES[a],q=NODES[b],len=distance(p,q);for(let t=3;t<len-2;t+=9){const dx=(q.x-p.x)/len,dz=(q.z-p.z)/len;positions.push({x:p.x+dx*t-dz*2.4,z:p.z+dz*t+dx*2.4})}}for(const p of positions){const root=model.clone(true);root.position.set(p.x,0,p.z);worldRoot.add(root);const light=new T.PointLight('#ffd19a',2.4,5,2);light.position.set(p.x,1.1,p.z);worldRoot.add(light)}});
  const gatePromise=asset('garden-gate').then(root=>{root.position.set(0,0,26);worldRoot.add(root)});
  const residents=opts.pilotVillage?createGardenResidents(scene,villageScale):null;
- const person=new T.Group();person.position.set(START.x,.08,START.z);person.rotation.y=Math.PI;scene.add(person);let avatar:T.Group|null=null,mixer:T.AnimationMixer|null=null,walkAction:T.AnimationAction|null=null,idleAction:T.AnimationAction|null=null,avatarMoving=false;
+ const person=new T.Group();person.position.set(START.x*villageScale,.08,START.z*villageScale);person.rotation.y=Math.PI;scene.add(person);let avatar:T.Group|null=null,mixer:T.AnimationMixer|null=null,walkAction:T.AnimationAction|null=null,idleAction:T.AnimationAction|null=null,avatarMoving=false;
  let gardenCharacter:Chibi|null=null;
  let sitAction:T.AnimationAction|null=null,seatedAction:T.AnimationAction|null=null,riseAction:T.AnimationAction|null=null,pose:ReturnType<typeof floorPose>|null=null,ritualPose:ReturnType<typeof templePose>|null=null,posture:VillageFrame['posture']='standing',postureTime=0,chosenSeat:Seat|null=null,pending:(()=>void)|null=null,targetSeat:Seat|null=null,turning=false;
  const cursorMat=new T.MeshBasicMaterial({color:'#fff1b6',transparent:true,opacity:.95,depthWrite:false,side:T.DoubleSide});materials.add(cursorMat);const cursorGeo=new T.RingGeometry(.43,.49,48);resources.add(cursorGeo);const cursorRing=new T.Mesh(cursorGeo,cursorMat);cursorRing.rotation.x=-Math.PI/2;cursorRing.visible=false;/* 위치 선택 링은 더 이상 장면에 추가하지 않는다. */let hovered:Seat|null=null;
@@ -220,11 +237,11 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
  const keydown=(e:KeyboardEvent)=>{if(!active||!ready||e.metaKey||e.ctrlKey||e.altKey||(e.target as HTMLElement)?.closest('input,textarea,select,[contenteditable="true"]'))return;const key=keyName(e.key);if(key){e.preventDefault();if(posture!=='standing'){stand();return}keys.add(key);moving=false;route=[];index=0;destination=null;targetSeat=null;turning=false;pending=null}else if(e.key==='Escape')pause()};const keyup=(e:KeyboardEvent)=>{const key=keyName(e.key);if(key)keys.delete(key)};
  const blur=()=>pause(),visibility=()=>{if(document.hidden)pause()},lost=(e:Event)=>{e.preventDefault();pause();events.error()};
  canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',pointerMove);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',cancelPointer);canvas.addEventListener('pointerleave',cancelPointer);canvas.addEventListener('wheel',wheel,{passive:false});canvas.addEventListener('webglcontextlost',lost);window.addEventListener('keydown',keydown);window.addEventListener('keyup',keyup);window.addEventListener('blur',blur);document.addEventListener('visibilitychange',visibility);
- camera.position.set(0,4.3,START.z+zoom);camera.lookAt(0,1.6,START.z-5);
+ camera.position.set(0,opts.pilotVillage?10:4.3,START.z*villageScale+(opts.pilotVillage?18:zoom));camera.lookAt(0,1.6,START.z*villageScale-5);
  function draw(now:number){if(dead)return;const dt=Math.min((now-last)/1000,.06);last=now;if(active&&!document.hidden){let didMove=false;const before={...position};
   if(ready&&posture==='standing'&&keys.size){let x=0,z=0;if(keys.has('forward')){x+=Math.sin(yaw);z-=Math.cos(yaw)}if(keys.has('back')){x-=Math.sin(yaw);z+=Math.cos(yaw)}if(keys.has('left')){x-=Math.cos(yaw);z-=Math.sin(yaw)}if(keys.has('right')){x+=Math.cos(yaw);z+=Math.sin(yaw)}const length=Math.hypot(x,z);if(length){const next={x:position.x+x/length*dt*2.4,z:position.z+z/length*dt*2.4};if(freeFloor(next))position=next}}
   else if(ready&&posture==='standing'&&moving){while(index<route.length&&distance(position,route[index])<.06)index++;if(index>=route.length){moving=false;if(targetSeat)turning=true;if(landmarkTarget){landmark=landmarkTarget;landmarkTarget=null;report()}}else{const step=moveToward(position,route[index],dt,opts.pilotVillage?3.7:destination?9:4.5);position=step.point;if(step.done)index++}}
-  didMove=distance(before,position)>.0001;const groundY=floorHeight(position)*villageScale;person.position.set(position.x*villageScale,groundY+.02,position.z*villageScale);if(didMove)person.rotation.y=Math.atan2(position.x-before.x,position.z-before.z);
+  didMove=distance(before,position)>.0001;const groundY=floorHeight(position)*villageScale;const seatLift=chosenSeat&&opts.pilotVillage?Math.max(0,chosenSeat.hipHeight*villageScale-groundY-.55):0;person.position.set(position.x*villageScale,groundY+.02+seatLift,position.z*villageScale);if(didMove)person.rotation.y=Math.atan2(position.x-before.x,position.z-before.z);
   if(turning&&targetSeat&&posture==='standing'){
    const delta=T.MathUtils.euclideanModulo(targetSeat.yaw-person.rotation.y+Math.PI,Math.PI*2)-Math.PI;person.rotation.y+=delta*Math.min(1,dt*7);
    if(Math.abs(delta)<.035){person.rotation.y=targetSeat.yaw;chosenSeat=targetSeat;targetSeat=null;turning=false;posture=ritualFor(roomAt(position))?'praying':'sitting';postureTime=0;play(posture==='praying'?idleAction:chosenSeat.floor?seatedAction:sitAction,posture==='praying'?.25:chosenSeat.floor?1.6:.25);report()}
