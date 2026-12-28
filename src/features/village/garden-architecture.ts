@@ -1,0 +1,121 @@
+/**
+ * 마음정원 V2의 건물 내부 프로토타입.
+ * 건물별로 넓은 실내와 실제 눈에 보이는 좌석을 제작한다.
+ * 물리적으로 여러 사용자가 함께 앉을 수 있는 모델의 시작 단계이며,
+ * 서버의 좌석 동기화나 최종 PBR 에셋을 구현한 것은 아니다.
+ */
+import * as T from "three";
+import { SEATS, type RoomId } from "./navigation";
+
+export interface GardenBuilding {
+  root: T.Group;
+  roof: T.Group;
+  front: T.Group;
+}
+
+export function buildGardenInterior(id: RoomId): GardenBuilding {
+  const root = new T.Group();
+  const roof = new T.Group(), front = new T.Group();
+  root.add(roof, front);
+  const floor = id === "temple" ? 1.37 : id === "meditation" ? .61 : .66;
+  const palette = {
+    church: {wall:0xe5d9c4,accent:0x79624b,roof:0x596b64,floor:0xb5a38b},
+    cathedral:{wall:0xd1d0cb,accent:0x6e655e,roof:0x565f73,floor:0xc9beb1},
+    temple:{wall:0xc9b99b,accent:0x74503b,roof:0x535d5b,floor:0x9d8263},
+    meditation:{wall:0xdee7da,accent:0x718771,roof:0x839d89,floor:0xc1bba7}
+  }[id];
+  const mat = (color:number,roughness=.85)=>new T.MeshStandardMaterial({color,roughness,side:T.DoubleSide});
+  const wallMat=mat(palette.wall),wood=mat(palette.accent),ground=mat(palette.floor),roofMat=mat(palette.roof),trim=mat(0xe9e0ce),metal=mat(0xbd9c59,.37);
+  const glass=new T.MeshPhysicalMaterial({color:0xc6e4e9,transparent:true,opacity:.50,roughness:.15,side:T.DoubleSide,depthWrite:false});
+  const stained=[mat(0xb55d69,.2),mat(0x4f83a2,.2),mat(0xe4b45f,.2)];
+  const box=(w:number,h:number,d:number,m:T.Material,x:number,y:number,z:number,parent:T.Object3D=root)=>{
+    const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);
+    o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o;
+  };
+  const cyl=(rt:number,rb:number,h:number,m:T.Material,x:number,y:number,z:number,n=12,parent:T.Object3D=root)=>{
+    const o=new T.Mesh(new T.CylinderGeometry(rt,rb,h,n),m);
+    o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o;
+  };
+  const w=id==="cathedral"?12.5:id==="temple"?12.5:id==="meditation"?13:11.8;
+  const d=id==="cathedral"?15:id==="temple"?13.5:id==="meditation"?13:14.5;
+  const height=id==="cathedral"?8.5:id==="temple"?5.5:6.6;
+
+  // 발밑부터 좌석이 보이는 일관된 실내 바닥, 계단 없이 바로 입장.
+  box(w,.28,d,ground,0,floor-.14,0);
+  // 양쪽 벽과 뒷벽은 가로로 충분히 넓고 천장은 높다.
+  // 입구 쪽 벽은 카메라 가림을 줄이기 위해 분리하여 선택적으로 숨긴다.
+  if(id!=="meditation"){
+    box(.30,height,d,wallMat,-w/2,floor+height/2,0);
+    box(.30,height,d,wallMat,w/2,floor+height/2,0);
+    box(w,height,.28,wallMat,0,floor+height/2,-d/2);
+    box((w-3.0)/2,height,.27,wallMat,-(w+3.0)/4,floor+height/2,d/2,front);
+    box((w-3.0)/2,height,.27,wallMat,(w+3.0)/4,floor+height/2,d/2,front);
+    box(3.0,height-3.3,.27,wallMat,0,floor+3.3+(height-3.3)/2,d/2,front);
+    // 벽을 뚫은 느낌을 주는 창틀과 스테인드글라스 패널
+    for(const side of [-1,1])for(const z of [-4,0,4]){
+      const glassPanel=box(.07,2.6,1.25,id==="cathedral"?stained[(Math.round(z)+8)%3]:glass,side*(w/2-.20),floor+3.6,z);
+      glassPanel.castShadow=false;
+      for(const top of [-1.3,1.3])box(.1,.08,1.40,wood,side*(w/2-.18),floor+3.6+top,z);
+    }
+    // 지붕은 통째로 별도 그룹에 두어 실내에 들어오면 숨길 수 있다.
+    const panel=box(w+1.1,.26,d+1.0,roofMat,0,floor+height+.1,0,roof);
+    panel.castShadow=true;
+  } else {
+    // 명상룸: 넓은 원형 채광 공간과 바깥 풍경을 보는 유리벽
+    cyl(6.5,6.5,.22,ground,0,floor-.11,0,48);
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6;
+      const x=Math.sin(a)*6,z=Math.cos(a)*6;
+      cyl(.16,.16,5.4,wood,x,floor+2.7,z);
+      if(i!==0&&i!==11){
+        const pane=box(3.0,4.1,.08,glass,Math.sin(a+Math.PI/12)*6,floor+2.5,Math.cos(a+Math.PI/12)*6);
+        pane.rotation.y=a+Math.PI/12;
+      }
+    }
+    cyl(6.7,6.7,.28,roofMat,0,floor+5.6,0,32,roof);
+    cyl(.78,1.08,.46,wood,0,floor+.22,-.4);
+    cyl(.38,.38,.07,metal,0,floor+.49,-.4);
+  }
+
+  // 기존 네 공간의 좌석 좌표와 동일한 곳에 시각적으로 확실한 벤치/쿠션 배치.
+  // 캐릭터가 자동 착석할 때 좌석이 그림상으로도 존재하도록 한다.
+  for(const seat of SEATS.filter(s=>s.room===id)){
+    const node=new T.Group();node.position.set(seat.local.x,floor,seat.local.z);
+    // 좌석 카메라에서 캐릭터 얼굴과 좌석이 동시에 보이게 낮고 단단한 가구
+    root.add(node);
+    const relativeHip=Math.max(.35,seat.hipHeight-floor);
+    if(seat.floor){
+      box(.95,.15,.88,wood,0,.07,0,node);
+      box(.72,.08,.72,trim,0,.17,0,node);
+    }else{
+      box(1.20,.16,.72,wood,0,relativeHip-.12,0,node);
+      box(1.22,.88,.12,wood,0,relativeHip+.35,-.37,node);
+      for(const x of [-.45,.45])for(const z of [-.23,.23]){
+        box(.10,Math.max(.25,relativeHip-.2),.10,wood,x,(relativeHip-.2)/2,z,node);
+      }
+    }
+  }
+
+  if(id==="church"){
+    // 넓은 회중석과 앞쪽 강단, 차분한 목재 인테리어
+    box(5.8,.38,2.3,wood,0,floor+.19,-d/2+1.75);
+    box(1.5,1.3,.8,wood,0,floor+1.0,-d/2+1.75);
+    box(.18,2.3,.15,metal,0,floor+4.25,-d/2+.31);
+    box(1.35,.17,.15,metal,0,floor+4.6,-d/2+.31);
+    for(const x of [-3.6,3.6])cyl(.22,.30,2.1,trim,x,floor+1.04,-d/2+1.5);
+  } else if(id==="cathedral"){
+    box(6.4,.40,2.5,trim,0,floor+.2,-d/2+1.75);
+    box(3.0,1.1,.9,wallMat,0,floor+.75,-d/2+1.6);
+    for(const x of [-4,4])cyl(.23,.32,3.5,wallMat,x,floor+1.75,-d/2+1.8);
+    box(2.0,3.2,.10,stained[1],0,floor+5,-d/2+.25);
+  } else if(id==="temple"){
+    box(6.7,.35,2.35,wood,0,floor+.18,-d/2+1.6);
+    cyl(.95,1.15,1.2,metal,0,floor+.98,-d/2+1.5);
+    for(const x of [-4,4])cyl(.35,.40,2.7,wood,x,floor+1.35,-d/2+1.7);
+    for(const x of [-3.6,3.6])box(.44,.75,.44,trim,x,floor+.5,-d/2+2.0);
+  }
+  // 천장 조명은 좌석의 전체적인 입체감에만 사용
+  const light=new T.PointLight(0xffe8bc,id==="cathedral"?28:19,16,2);
+  light.position.set(0,floor+height-1,0);root.add(light);
+  return {root,roof,front};
+}
