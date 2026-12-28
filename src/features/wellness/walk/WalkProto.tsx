@@ -10,7 +10,7 @@ import { sx } from "../sx";
 import { RISK_REPLY, riskLevel } from "../risk";
 import { REPLY_UNAVAILABLE, normalizeReply } from "../short-reply";
 import { HISTORY_LIMIT, type Turn } from "../chat-store";
-import { AVATARS, avatarOf, type AvatarId } from "../space-avatars";
+import { AVATARS, avatarOf, avatarSvgSrc, type AvatarId } from "../space-avatars";
 import { renderWalkPortraits } from "./walk-portraits";
 import {
   BACKGROUNDS, CLOSING_LINE, HAIR_SWATCHES, REVISIT_WALK, SIT_LINE, TOP_SWATCHES, TUTORIAL, nearLine,
@@ -84,7 +84,7 @@ function startWind(ac: AudioContext, gain = 0.05): () => void {
 }
 
 /** embedded = 앱(마음 쉼터) 안에 띄울 때 — 앱 화면 틀을 채우고, 문 앞에서 나가면 onExit(마음 쉼터로) */
-export default function WalkProto({ onExit, embedded = false, initialMe }: { onExit?: () => void; embedded?: boolean; /** 마음 쉼터에서 고른 내 캐릭터 */ initialMe?: AvatarId | null } = {}) {
+export default function WalkProto({ onExit, embedded = false, initialMe, pilot2D = false }: { onExit?: () => void; embedded?: boolean; /** 마음 쉼터에서 고른 내 캐릭터 */ initialMe?: AvatarId | null; /** 테스트 전용 2.5D 캐릭터 */ pilot2D?: boolean } = {}) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageRef = useRef<WalkStage | null>(null);
   const coBubble = useRef<HTMLDivElement | null>(null);
@@ -203,7 +203,7 @@ export default function WalkProto({ onExit, embedded = false, initialMe }: { onE
       el.style.transform = `translate(calc(${p.x.toFixed(1)}px - 50%), calc(${p.y.toFixed(1)}px - 100%))`;
     };
     const speed = Number(new URLSearchParams(window.location.search).get("speed")) || 1; // 시험용
-    const stage = createWalkStage(canvas, (h) => { place(coBubble.current, h.counselor); place(meBubble.current, h.me); }, { timeScale: speed });
+    const stage = createWalkStage(canvas, (h) => { place(coBubble.current, h.counselor); place(meBubble.current, h.me); }, { timeScale: speed, illustrated: pilot2D });
     stageRef.current = stage;
     stage.setMe(me, colorsRef.current);
     stage.toDoor();
@@ -437,14 +437,14 @@ export default function WalkProto({ onExit, embedded = false, initialMe }: { onE
             {visits > 0 && <div style={sx("font-size:12px; color:#7a9488; font-weight:700")}>마음 조약돌 {visits}개</div>}
           </div>
           <div style={sx("display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px")}>
-            {AVATARS.map((a) => {
+            {(pilot2D ? AVATARS.filter(a => a.id === "sol") : AVATARS).map((a) => {
               const on = a.id === me;
               return (
                 <button key={a.id} type="button" onClick={() => setMe(a.id)} aria-pressed={on} aria-label={`내 모습 ${a.name} · ${a.hint}`}
                   style={{ ...sx("cursor:pointer; flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; gap:3px; padding:5px 0; border-radius:12px; border:1.5px solid transparent; background:transparent"), borderColor: on ? "#5f8a6e" : "transparent", background: on ? "#eef5ef" : "transparent" }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {walkPortraits[a.id]
-                     ? <img src={walkPortraits[a.id]} alt="" width={80} height={80} style={sx("width:80px; height:80px; max-width:100%; border-radius:50%; object-fit:cover")} />
+                  {(pilot2D ? avatarSvgSrc(a.id) : walkPortraits[a.id])
+                     ? <img src={pilot2D ? avatarSvgSrc(a.id) : walkPortraits[a.id]} alt="" width={80} height={80} style={sx("width:80px; height:80px; max-width:100%; border-radius:50%; object-fit:cover")} />
                      : <span aria-hidden style={sx("width:80px; height:80px; max-width:100%; border-radius:50%; display:flex; align-items:center; justify-content:center; background:#dce8df; color:#496c57; font-weight:800")}>{a.name.slice(0,1)}</span>}
                   <span style={sx("font-size:11px; font-weight:700; color:#4d6a5a")}>{a.name}</span>
                 </button>
@@ -465,8 +465,11 @@ export default function WalkProto({ onExit, embedded = false, initialMe }: { onE
                 style={{...sx("cursor:pointer; padding:7px 10px; border-radius:999px; font-size:11px; font-weight:700"), background:(colors.style ?? "default") === h.id ? "#5f8a6e" : "#edf3ee", color:(colors.style ?? "default") === h.id ? "#fff" : "#456251", border:"1px solid #cbded0"}}>{h.label}</button>)}
             </div>
           </div>
+          {!pilot2D && (<>
           <SwatchRow label="머리색" items={HAIR_SWATCHES} value={colors.hair} base={avatarOf(me)?.hair ?? "#3a2a22"} onPick={(id) => setColors((c) => ({ ...c, hair: id }))} />
           <SwatchRow label="옷 색" items={TOP_SWATCHES} value={colors.top} base={avatarOf(me)?.shirt ?? "#a9c2e8"} onPick={(id) => setColors((c) => ({ ...c, top: id }))} />
+          </>)}
+          {pilot2D && <div style={sx("font-size:12px; color:#506d60; line-height:1.6; text-align:center")}>40대 여성 캐릭터 1명 시험 중 · 얼굴과 산책 동작은 동일한 2D 원화입니다. 나이·헤어스타일 변경은 아직 적용하지 않았습니다.</div>}
           <button type="button" onClick={() => void ringBell()} style={btn(true)}>벨 누르기</button>
           <div style={sx("font-size:11.5px; color:#8aa596; text-align:center; line-height:1.5")}>시험판 — 흐름과 분위기를 보는 화면이에요. 대화와 꾸민 모습은 저장되지 않아요.</div>
         </div>
@@ -504,8 +507,8 @@ export default function WalkProto({ onExit, embedded = false, initialMe }: { onE
                 <button key={id} type="button" onClick={() => void pick(id)} aria-label={`${a.name} · ${a.hint}`}
                   style={sx("cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:4px; padding:8px 4px; border-radius:14px; border:1.5px solid #dde6df; background:#f7faf7")}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {walkPortraits[id]
-                     ? <img src={walkPortraits[id]} alt="" width={84} height={84} style={sx("width:84px; height:84px; max-width:100%; border-radius:50%; object-fit:cover")} />
+                  {(pilot2D ? avatarSvgSrc(id) : walkPortraits[id])
+                     ? <img src={pilot2D ? avatarSvgSrc(id) : walkPortraits[id]} alt="" width={84} height={84} style={sx("width:84px; height:84px; max-width:100%; border-radius:50%; object-fit:cover")} />
                      : <span aria-hidden style={sx("width:84px; height:84px; max-width:100%; border-radius:50%; display:flex; align-items:center; justify-content:center; background:#dce8df; color:#496c57; font-weight:800")}>{a.name.slice(0,1)}</span>}
                   <span style={sx(`font-size:13px; font-weight:800; color:${INK}`)}>{a.name}</span>
                   <span style={sx("font-size:10.5px; color:#8aa596")}>{a.hint}</span>
