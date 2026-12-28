@@ -84,10 +84,12 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   if(!ready||!active)return;
   // 목적지 선택 시 별도 보행이나 '안으로 들어가기' 단계를 두지 않는다.
   const arrive=()=>{
-   position={...interiorEntry(id)};
+   const selected=SEATS.filter(seat=>seat.room===id).sort((a,b)=>distance(interiorEntry(id),a.point)-distance(interiorEntry(id),b.point))[0];
+   position={...(selected?.point ?? interiorEntry(id))};
    route=[];index=0;moving=false;destination=id;targetSeat=null;
-   chosenSeat=null;turning=false;keys.clear();cursorRing.visible=false;
-   posture='standing';postureTime=0;pending=null;
+   chosenSeat=selected??null;turning=false;keys.clear();cursorRing.visible=false;
+   posture=selected?'seated':'standing';postureTime=0;pending=null;
+   if(selected)person.rotation.y=selected.yaw;
    report();
   };
   afterStanding(arrive);
@@ -96,7 +98,13 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
  function canEnter(id:RoomId){return ready&&active&&posture==='standing'&&!moving&&keys.size===0&&!roomAt(position)&&nearbyRoom(position)===id}
  function sitHere(){if(!ready||!active)return;const seat=cursorSeat(position);if(seat)chooseSeat(seat)}
  function chooseSeat(seat:Seat){afterStanding(()=>{const path=cursorPath(position,seat);if(!path.length)return;destination=roomAt(seat.point);route=path;index=0;moving=true;targetSeat=seat;turning=false;keys.clear();cursorRing.position.set(seat.point.x,seat.number?seat.hipHeight-.13:floorHeight(seat.point)+.035,seat.point.z);cursorRing.visible=true;report()})}
- function sit(id:string){const seat=seatOf(id);if(!ready||!active||!seat||roomAt(position)!==seat.room)return;chooseSeat(seat)}
+ function sit(id:string){
+  const seat=seatOf(id);if(!ready||!active||!seat||roomAt(position)!==seat.room)return;
+  position={...seat.point};route=[];index=0;moving=false;destination=seat.room;
+  chosenSeat=seat;targetSeat=null;turning=false;keys.clear();cursorRing.visible=false;
+  posture='seated';postureTime=0;pending=null;person.rotation.y=seat.yaw;
+  report();
+ }
  function autoSeat(){
   if(!ready||!active)return;
   const room=roomAt(position);
@@ -120,7 +128,12 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   if(hovered){cursorRing.position.set(hovered.point.x,hovered.number?hovered.hipHeight-.13:floorHeight(hovered.point)+.035,hovered.point.z);cursorRing.visible=true;canvas.style.cursor='pointer'}else canvas.style.cursor='grab';
  }
  const pointerMove=(e:PointerEvent)=>{if(dragging&&Math.hypot(e.clientX-downX,e.clientY-downY)>5){didDrag=true;cursorRing.visible=false;hovered=null;const orbit=dragOrbit({yaw,tilt,zoom},e.clientX-lastX,e.clientY-lastY);yaw=orbit.yaw;tilt=orbit.tilt;lastX=e.clientX;lastY=e.clientY}else hover(e)};
- const up=(e:PointerEvent)=>{dragging=false;if(!ready||!active||didDrag)return;hover(e);if(hovered){chooseSeat(hovered);hovered=null;return}const b=canvas.getBoundingClientRect();raycaster.setFromCamera(new T.Vector2((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1),camera);const picked=raycaster.intersectObjects(buildingRoots,true)[0];if(picked?.object.userData.room&&!roomAt(position))go(picked.object.userData.room)};
+ const up=(e:PointerEvent)=>{dragging=false;if(!ready||!active||didDrag)return;
+  // 바닥 클릭으로 이동 좌표를 지정하지 않는다. 건물 선택만 허용.
+  const b=canvas.getBoundingClientRect();raycaster.setFromCamera(new T.Vector2((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1),camera);
+  const picked=raycaster.intersectObjects(buildingRoots,true)[0];
+  if(picked?.object.userData.room&&!roomAt(position))go(picked.object.userData.room);
+ };
  const cancelPointer=()=>{dragging=false;hovered=null;cursorRing.visible=false;canvas.style.cursor='grab'};const wheel=(e:WheelEvent)=>{if(e.ctrlKey||!active)return;e.preventDefault();zoom=T.MathUtils.clamp(zoom+e.deltaY*.008,3.5,12)};
  const keyName=(key:string)=>({w:'forward',ArrowUp:'forward',s:'back',ArrowDown:'back',a:'left',ArrowLeft:'left',d:'right',ArrowRight:'right'} as Record<string,string>)[key.length===1?key.toLowerCase():key];
  const keydown=(e:KeyboardEvent)=>{if(!active||!ready||e.metaKey||e.ctrlKey||e.altKey||(e.target as HTMLElement)?.closest('input,textarea,select,[contenteditable="true"]'))return;const key=keyName(e.key);if(key){e.preventDefault();if(posture!=='standing'){stand();return}keys.add(key);moving=false;route=[];index=0;destination=null;targetSeat=null;turning=false;pending=null}else if(e.key==='Escape')pause()};const keyup=(e:KeyboardEvent)=>{const key=keyName(e.key);if(key)keys.delete(key)};
@@ -158,7 +171,7 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   // Stop the camera before walls/roof instead of switching to another room scene.
   const eye=new T.Vector3(position.x,groundY+(r?2.25:1.8),position.z),direction=desired.clone().sub(eye),length=direction.length();raycaster.set(eye,direction.normalize());raycaster.far=length;const obstruction=raycaster.intersectObjects(buildingRoots,true).find(h=>h.distance>.12);if(obstruction)desired.copy(eye).addScaledVector(direction,Math.max(.25,obstruction.distance-.2));raycaster.far=Infinity;
   camera.position.lerp(desired,1-Math.exp(-dt*6));camera.lookAt(look);if(avatar)avatar.visible=camera.position.distanceTo(look)>.85;
-  for(const [i,marker] of seatMarkers.entries())marker.visible=!!inside&&SEATS[i].room===inside&&posture==='standing'&&!moving;
+  for(const marker of seatMarkers)marker.visible=false;
   const rect=canvas.getBoundingClientRect();events.labels([...PLACES.map(p=>{const v=new T.Vector3(p.position.x,p.labelHeight,p.position.z).project(camera);return {id:p.id,x:(v.x*.5+.5)*rect.width,y:(-.5*v.y+.5)*rect.height,visible:!inside&&v.z>-1&&v.z<1&&v.x>-1.3&&v.x<1.3&&v.y>-1.3&&v.y<1.3}}),...SEATS.map(s=>{const v=new T.Vector3(s.point.x,s.hipHeight+.25,s.point.z).project(camera);return {id:s.room,seat:s.id,x:(v.x*.5+.5)*rect.width,y:(-.5*v.y+.5)*rect.height,visible:s.room===inside&&posture==='standing'&&v.z>-1&&v.z<1&&Math.abs(v.x)<1&&Math.abs(v.y)<.9}})]);
   if(now-lastReport>150){report();lastReport=now}renderer.render(scene,camera)}frame=requestAnimationFrame(draw)}frame=requestAnimationFrame(draw);
  return {go,enter,sit,autoSeat,stand,exit,sitHere,pause,resume(){if(ready&&active&&route.length&&index<route.length){moving=true;report()}},setActive(on){active=on;if(!on)pause();else resize()},canEnter,manual(key,on){if(on&&ready&&active){if(posture!=='standing'){stand();return}targetSeat=null;turning=false;keys.add(key);moving=false;destination=null;route=[];index=0}else keys.delete(key)},setAvatar(id){void setAvatar(id)},dispose(){dead=true;avatarGeneration++;avatarAbort.abort();cancelAnimationFrame(frame);observer.disconnect();canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',cancelPointer);canvas.removeEventListener('pointerleave',cancelPointer);canvas.removeEventListener('wheel',wheel);canvas.removeEventListener('webglcontextlost',lost);window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',blur);document.removeEventListener('visibilitychange',visibility);mixer?.stopAllAction();if(avatar)mixer?.uncacheRoot(avatar);gardenCharacter?.dispose();scene.traverse(o=>{const m=o as T.Mesh;if(m.isMesh){resources.add(m.geometry);for(const mat of Array.isArray(m.material)?m.material:[m.material]){materials.add(mat);for(const v of Object.values(mat))if(v instanceof T.Texture)textures.add(v)}}});for(const g of resources)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();env.dispose();renderer.dispose()}};
