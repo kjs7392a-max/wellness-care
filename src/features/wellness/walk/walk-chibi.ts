@@ -135,6 +135,14 @@ export interface ChibiPose {
   floor?: boolean;
   /** 말하는 중(입이 움직인다) */
   talking: boolean;
+  /** 시범 불당 절의 세부 관절 포즈. 다른 공간에서는 미사용. */
+  fullProstration?: {
+    standing:number;
+    prayer:number;
+    kneeling:number;
+    prostrate:number;
+    palmsUp:number;
+  };
 }
 
 export class Chibi {
@@ -144,6 +152,7 @@ export class Chibi {
   private hipL = new THREE.Group(); private hipR = new THREE.Group();
   private kneeL = new THREE.Group(); private kneeR = new THREE.Group();
   private armL = new THREE.Group(); private armR = new THREE.Group();
+  private palmL: THREE.Mesh | null = null; private palmR: THREE.Mesh | null = null;
   private faceTex: THREE.CanvasTexture[] = [];
   private faceMat!: THREE.MeshToonMaterial;
   private faceK = 0;
@@ -207,6 +216,13 @@ export class Chibi {
       arm.position.set(x, 0.6, 0); arm.rotation.z = x > 0 ? 0.12 : -0.12; this.body.add(arm);
       const a = mesh(armGeo, shirt, true); a.position.y = -0.1; arm.add(a);
       const h = mesh(handGeo, skin, true); h.position.y = -0.21; arm.add(h);
+      // 펼친 손바닥 윗면: 평상시에는 숨기고 오체투지에서만 보여준다.
+      const palm = mesh(g(new THREE.SphereGeometry(1, 12, 8)), skin);
+      palm.scale.set(.066,.012,.058);
+      palm.position.set(0,-.22,.052);
+      palm.visible = false;
+      arm.add(palm);
+      if (x > 0) this.palmL = palm; else this.palmR = palm;
     }
     // ---- 머리(목 0.68 · 머리 지름 0.54) ----
     this.head.position.y = 0.68; this.body.add(this.head);
@@ -348,6 +364,39 @@ export class Chibi {
     let pitch = Math.sin(this.t * 0.9) * 0.03;
     if (this.nodT > 0) { this.nodT -= dt; pitch += Math.max(0, Math.sin((1.2 - this.nodT) * 9)) * 0.22; }
     this.head.rotation.x = pitch; this.head.rotation.y = Math.sin(this.t * 0.6) * 0.06; this.head.rotation.z = Math.sin(this.t * 0.7) * 0.03;
+    // 기존 Chibi 애니메이션 후에 절 포즈를 적용. 몸 전체를 한 덩어리로
+    // 돌리는 대신 고관절/무릎/어깨/손바닥을 독립적으로 움직인다.
+    const bow = p.fullProstration;
+    if (bow) {
+      const kneel = bow.kneeling, lean = bow.prostrate, prayer = bow.prayer;
+      this.body.rotation.x = .20 * kneel + 1.12 * lean;
+      this.body.position.y -= .10 * kneel + .12 * lean;
+      this.body.position.z += .13 * lean;
+      this.hipL.rotation.x = -1.05 * kneel;
+      this.hipR.rotation.x = -1.05 * kneel;
+      this.kneeL.rotation.x = 1.55 * kneel;
+      this.kneeR.rotation.x = 1.55 * kneel;
+      this.armL.rotation.x = -.84 * prayer - 1.50 * lean;
+      this.armR.rotation.x = -.84 * prayer - 1.50 * lean;
+      this.armL.rotation.z = -.70 * prayer - .12 * lean;
+      this.armR.rotation.z = .70 * prayer + .12 * lean;
+      this.head.rotation.x -= .18 * lean;
+    } else {
+      this.body.rotation.x = 0;
+      this.armL.rotation.z = .12;
+      this.armR.rotation.z = -.12;
+    }
+    const up=bow?.palmsUp ?? 0;
+    for (const [palm,arm] of [[this.palmL,this.armL],[this.palmR,this.armR]] as const) {
+      if (!palm) continue;
+      palm.visible=up>.015;
+      if (palm.visible) {
+        // 손바닥 표면의 법선이 하늘(+Y)을 향하도록 월드 회전을 상쇄.
+        arm.updateWorldMatrix(true,false);
+        palm.quaternion.copy(arm.getWorldQuaternion(new THREE.Quaternion()).invert());
+        palm.scale.set(.066,Math.max(.006,.012*up),.058);
+      }
+    }
     // 눈 깜빡임
     this.blinkIn -= dt;
     if (this.blinkIn <= 0) { this.blinkT = 0.13; this.blinkIn = 2.2 + Math.random() * 3.2; }
