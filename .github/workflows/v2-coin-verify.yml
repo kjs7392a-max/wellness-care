@@ -1,0 +1,14 @@
+name: Verify V2 wishing pond interaction
+on:
+  push:
+    branches: [fix/v2-coin-toss-visible-effect]
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run build
