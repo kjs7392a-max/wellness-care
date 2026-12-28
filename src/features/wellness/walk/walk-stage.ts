@@ -28,6 +28,8 @@ export interface WalkStage {
   /** 지금 보이는 배경 */
   world(): BackgroundId;
   meet(): Promise<void>;
+  /** 시험판 빠른 상담: 이동 애니메이션 없이 두 인물을 대화 자리로 배치 */
+  quickConsult(): void;
   walk(onNear: () => void): Promise<void>;
   sit(): Promise<void>;
   standUp(): Promise<void>;
@@ -826,6 +828,20 @@ export function createWalkStage(canvas: HTMLCanvasElement, onFrame: (h: WalkHead
       applyPreset(world); setCam("start"); snapCam();
     },
     world: () => worldId,
+    quickConsult() {
+      if (!co || !me) return;
+      walking = null;
+      const d = cur().dest;
+      const side = leftOf(d.face), yaw = yawOf(d.face);
+      const front = d.seat.clone().addScaledVector(d.face, d.floor ? 0.05 : 0.2);
+      me.place(front.clone().addScaledVector(side, -0.36), yaw);
+      co.place(front.clone().addScaledVector(side, 0.36), yaw);
+      me.chibi.pose.seated = true; co.chibi.pose.seated = true;
+      me.chibi.pose.floor = d.floor; co.chibi.pose.floor = d.floor;
+      me.chibi.pose.walking = false; co.chibi.pose.walking = false;
+      me.show(true); co.show(true);
+      setCam("dest"); snapCam();
+    },
     async meet() {
       if (!co || !me) return;
       co.place(pathAt(8).addScaledVector(leftOf(tanAt(8)), 0.35), yawOf(tanAt(8).negate()));
