@@ -3,6 +3,7 @@ import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {Chibi} from '../wellness/walk/walk-chibi';
 import {createGardenResidents} from './garden-residents';
 import {buildGardenInterior, type GardenBuilding} from './garden-architecture';
+import {addGardenVillageDetails} from './garden-v2-landscape';
 import {avatarOf} from '../wellness/space-avatars';
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -43,8 +44,8 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
  const stoneMat=material('#8f9483'),dummy=new T.Object3D(),kerbGeo=new T.BoxGeometry(.45,.18,.32);resources.add(kerbGeo);const kerbs=new T.InstancedMesh(kerbGeo,stoneMat,1200);kerbs.castShadow=true;kerbs.receiveShadow=true;worldRoot.add(kerbs);let ki=0;
  for(const [a,b]of OUTDOOR_EDGES){const p=NODES[a],q=NODES[b],len=distance(p,q),dx=(q.x-p.x)/len,dz=(q.z-p.z)/len;for(let t=0;t<len;t+=.55)for(const side of [-1,1]){const x=p.x+dx*t-dz*2*side,z=p.z+dz*t+dx*2*side;if(distance({x,z},NODES.plaza)<7||ki>=1200)continue;dummy.position.set(x,.04,z);dummy.rotation.set(0,Math.atan2(dx,dz)+Math.PI/2,0);dummy.scale.set(1,1,1);dummy.updateMatrix();kerbs.setMatrixAt(ki++,dummy.matrix)}}kerbs.count=ki;
  // A quiet pond sits clear of the walking network.
- const pondMat=material('#526d65',.16);pondMat.metalness=.25;const pond=add(new T.CircleGeometry(3.7,48),pondMat);pond.rotation.x=-Math.PI/2;pond.scale.y=1.25;pond.position.set(-12,.04,14);
- const rockGeo=new T.DodecahedronGeometry(1,1);resources.add(rockGeo);const pondRocks=new T.InstancedMesh(rockGeo,stoneMat,30);worldRoot.add(pondRocks);for(let i=0;i<30;i++){const a=i/30*Math.PI*2;dummy.position.set(-12+Math.cos(a)*3.9,.12,14+Math.sin(a)*4.8);dummy.scale.set(.4+random()*.3,.22+random()*.14,.4+random()*.25);dummy.rotation.set(random(),random()*6,random());dummy.updateMatrix();pondRocks.setMatrixAt(i,dummy.matrix)}
+ const pondMat=material('#526d65',.16);pondMat.metalness=.25;const pond=add(new T.CircleGeometry(3.7,48),pondMat);pond.rotation.x=-Math.PI/2;pond.scale.set(1,1.25,1);pond.position.set(opts.pilotVillage?-6.6:-12,.04,opts.pilotVillage?11.4:14);
+ const rockGeo=new T.DodecahedronGeometry(1,1);resources.add(rockGeo);const pondRocks=new T.InstancedMesh(rockGeo,stoneMat,30);worldRoot.add(pondRocks);for(let i=0;i<30;i++){const a=i/30*Math.PI*2;dummy.position.set((opts.pilotVillage?-6.6:-12)+Math.cos(a)*3.9,.12,(opts.pilotVillage?11.4:14)+Math.sin(a)*4.8);dummy.scale.set(.4+random()*.3,.22+random()*.14,.4+random()*.25);dummy.rotation.set(random(),random()*6,random());dummy.updateMatrix();pondRocks.setMatrixAt(i,dummy.matrix)}
  const grassMat=material('#738053'),bladeGeo=new T.ConeGeometry(.035,.3,3);resources.add(bladeGeo);const grass=new T.InstancedMesh(bladeGeo,grassMat,3600);worldRoot.add(grass);let gi=0;
  for(let i=0;i<3600;i++){const x=(random()-.5)*105,z=35-random()*100;if(walkable({x,z})||PLACES.some(p=>distance(p.position,{x,z})<9))continue;dummy.position.set(x,height(x,z)+.08,z);dummy.scale.setScalar(.6+random()*.8);dummy.rotation.set(0,random()*6,0);dummy.updateMatrix();grass.setMatrixAt(gi++,dummy.matrix)}grass.count=gi;
 
@@ -61,7 +62,7 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   const dx=q.x-p.x,dz=q.z-p.z,len=Math.hypot(dx,dz)||1,side=i%2?1:-1;
   const spread=2.75+random()*1.8;
   const x=p.x+dx*t-side*dz/len*spread,z=p.z+dz*t+side*dx/len*spread;
-  if(Math.hypot(x+12,z-14)<5.9||PLACES.some(r=>distance(r.position,{x,z})<8)||!freeFloor({x,z}))continue;
+  if(Math.hypot(x-(opts.pilotVillage?-6.6:-12),z-(opts.pilotVillage?11.4:14))<5.9||PLACES.some(r=>distance(r.position,{x,z})<8)||!freeFloor({x,z}))continue;
   const scale=.65+random()*.8;
   const holder=new T.Group();holder.position.set(x,height(x,z),z);holder.scale.setScalar(scale);flowers.add(holder);
   add(stemGeo,stemMat,holder).position.y=.17;
@@ -77,15 +78,16 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   for(const side of [-.78,.78]){const leg=add(new T.BoxGeometry(.12,.55,.42),benchLeg,group);leg.position.set(side,.27,0)}
  }
  // 소원 비석: 정원의 공용 명소. 특정 종교의 상징으로 한정하지 않는다.
- const wishStone=new T.Group();wishStone.position.set(7,0,8.1);worldRoot.add(wishStone);
+ const wishStone=new T.Group();wishStone.position.set(opts.pilotVillage?5.7:7,0,opts.pilotVillage?6.2:8.1);worldRoot.add(wishStone);
  const pedestal=add(new T.CylinderGeometry(.95,1.15,.25,8),stoneMat,wishStone);pedestal.position.y=.13;
  const inscription=add(new T.DodecahedronGeometry(.9,1),material('#b3b1a1'),wishStone);inscription.position.y=1.10;inscription.scale.set(.88,1.35,.53);inscription.castShadow=true;
  const wishRing=add(new T.TorusGeometry(1.25,.035,5,40),material('#bfa670'),wishStone);wishRing.rotation.x=-Math.PI/2;wishRing.position.y=.04;
  // 연못에 동전을 던지면 물결이 퍼지는 짧은 시각 효과.
  const rippleMat=new T.MeshBasicMaterial({color:'#f6edcb',transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false});materials.add(rippleMat);
  const rippleGeo=new T.RingGeometry(.92,1.01,64);resources.add(rippleGeo);
- const ripple=new T.Mesh(rippleGeo,rippleMat);ripple.rotation.x=-Math.PI/2;ripple.position.set(-12,.08,14);ripple.visible=false;worldRoot.add(ripple);
+ const ripple=new T.Mesh(rippleGeo,rippleMat);ripple.rotation.x=-Math.PI/2;ripple.position.set(opts.pilotVillage?-6.6:-12,.08,opts.pilotVillage?11.4:14);ripple.visible=false;worldRoot.add(ripple);
  let rippleAge=100;
+ const disposeLandscape=opts.pilotVillage?addGardenVillageDetails(worldRoot,random,height):null;
  // Buildings and foliage are the exported Blender models, not procedural stand-ins.
  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);const buildingRoots:T.Group[]=[];const newInteriors=new Map<RoomId,GardenBuilding>();let dead=false,active=true,loaded=0,ready=false,avatarGeneration=0;
  const track=(root:T.Object3D)=>{roots.push(root);root.traverse(o=>{const m=o as T.Mesh;if(m.isMesh){m.castShadow=true;m.receiveShadow=true}})};
@@ -119,7 +121,7 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
    const placed:{x:number;z:number}[]=[];
    for(let i=0;i<850&&placed.length<68;i++){
     const x=(random()-.5)*100,z=32-random()*103,p={x,z};
-    if(walkable(p)||distance(p,NODES.plaza)<11||distance(p,{x:-12,z:14})<8)continue;
+    if(walkable(p)||distance(p,NODES.plaza)<11||distance(p,{x:-6.6,z:11.4})<9)continue;
     if(PLACES.some(site=>distance(p,site.position)<11)||placed.some(q=>distance(q,p)<3.5))continue;
     const root=models[placed.length%2].clone(true);
     root.position.set(x,height(x,z),z);
@@ -209,7 +211,7 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
  function stand(){if(posture==='standing'||posture==='rising')return;if(posture==='sitting'||posture==='praying'||posture==='bowing')return;posture='rising';postureTime=0;play(chosenSeat?.floor?idleAction:riseAction,chosenSeat?.floor?1.3:.25);report()}
  function visitLandmark(id:'pond'|'wish-stone'){
   if(!ready||!active)return;
-  const target=id==='pond'?{x:-6.4,z:14.4}:{x:5.8,z:7.8};
+  const target=id==='pond'?(opts.pilotVillage?{x:-2.4,z:11.4}:{x:-6.4,z:14.4}):(opts.pilotVillage?{x:3.5,z:6.2}:{x:5.8,z:7.8});
   const start=()=>{
    landmark=null;landmarkTarget=id;destination=null;
    chosenSeat=null;targetSeat=null;posture='standing';turning=false;keys.clear();
@@ -221,7 +223,7 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   afterStanding(start);
  }
  function tossCoin(){
-  if(landmark!=='pond'||moving||!ready)return;
+  if(landmark!=='pond'||!ready||!!roomAt(position))return;
   coinCount+=1;
   // Visual ripple is animated in the existing render loop; no points or payments involved.
   rippleAge=0;
@@ -262,6 +264,11 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
  function draw(now:number){if(dead)return;const dt=Math.min((now-last)/1000,.06);last=now;if(active&&!document.hidden){let didMove=false;const before={...position};
   if(ready&&posture==='standing'&&keys.size){let x=0,z=0;if(keys.has('forward')){x+=Math.sin(yaw);z-=Math.cos(yaw)}if(keys.has('back')){x-=Math.sin(yaw);z+=Math.cos(yaw)}if(keys.has('left')){x-=Math.cos(yaw);z-=Math.sin(yaw)}if(keys.has('right')){x+=Math.cos(yaw);z+=Math.sin(yaw)}const length=Math.hypot(x,z);if(length){const next={x:position.x+x/length*dt*2.4,z:position.z+z/length*dt*2.4};if(freeFloor(next))position=next}}
   else if(ready&&posture==='standing'&&moving){while(index<route.length&&distance(position,route[index])<.06)index++;if(index>=route.length){moving=false;if(targetSeat)turning=true;if(landmarkTarget){landmark=landmarkTarget;landmarkTarget=null;report()}}else{const step=moveToward(position,route[index],dt,opts.pilotVillage?3.7:destination?9:4.5);position=step.point;if(step.done)index++}}
+  if(opts.pilotVillage&&!roomAt(position)){
+    const nearPond=distance(position,{x:-6.6,z:11.4})<8.7;
+    const nearStone=distance(position,{x:5.7,z:6.2})<7.3;
+    landmark=nearPond?'pond':nearStone?'wish-stone':null;
+  }else if(opts.pilotVillage&&roomAt(position)){landmark=null}
   didMove=distance(before,position)>.0001;const groundY=floorHeight(position)*villageHeightScale;const seatLift=chosenSeat&&opts.pilotVillage?(chosenSeat.floor?.10:.18):0;person.position.set(position.x*villageScale,groundY+.02+seatLift,position.z*villageScale);if(didMove)person.rotation.y=Math.atan2(position.x-before.x,position.z-before.z);
   if(turning&&targetSeat&&posture==='standing'){
    const delta=T.MathUtils.euclideanModulo(targetSeat.yaw-person.rotation.y+Math.PI,Math.PI*2)-Math.PI;person.rotation.y+=delta*Math.min(1,dt*7);
@@ -296,7 +303,7 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
       building.front.visible=!cameraInside;
     }
   }
-  const lookY=groundY+(chosenSeat?(chosenSeat.floor?.65:1.25):1.45),offset=orbitOffset({yaw,tilt,zoom:opts.pilotVillage&&!r?zoom*2.5:zoom},!!r,!!chosenSeat);
+  const lookY=groundY+(chosenSeat?(chosenSeat.floor?.65:1.25):1.45),offset=orbitOffset({yaw,tilt,zoom:opts.pilotVillage&&!r?zoom*3.1:zoom},!!r,!!chosenSeat);
   const desired=new T.Vector3(position.x*villageScale+offset.x,Math.max(groundY+.28,lookY+offset.y),position.z*villageScale+offset.z),look=new T.Vector3(position.x*villageScale,lookY,position.z*villageScale);
   // V2 시범: 착석 때 카메라를 건물 내부의 높은 근거리 시점으로 옮겨
   // 벽 밖에서 실내를 보는 기존 카메라 문제를 완화한다.
@@ -315,5 +322,5 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   for(const marker of seatMarkers)marker.visible=false;
   const rect=canvas.getBoundingClientRect();events.labels([...PLACES.map(p=>{const v=new T.Vector3(p.position.x*villageScale,p.labelHeight*villageHeightScale,p.position.z*villageScale).project(camera);return {id:p.id,x:(v.x*.5+.5)*rect.width,y:(-.5*v.y+.5)*rect.height,visible:!inside&&v.z>-1&&v.z<1&&v.x>-1.3&&v.x<1.3&&v.y>-1.3&&v.y<1.3}}),...SEATS.map(s=>{const v=new T.Vector3(s.point.x*villageScale,(s.hipHeight+.25)*villageHeightScale,s.point.z*villageScale).project(camera);return {id:s.room,seat:s.id,x:(v.x*.5+.5)*rect.width,y:(-.5*v.y+.5)*rect.height,visible:s.room===inside&&posture==='standing'&&v.z>-1&&v.z<1&&Math.abs(v.x)<1&&Math.abs(v.y)<.9}})]);
   if(now-lastReport>150){report();lastReport=now}renderer.render(scene,camera)}frame=requestAnimationFrame(draw)}frame=requestAnimationFrame(draw);
- return {go,visitLandmark,tossCoin,enter,sit,autoSeat,stand,exit,sitHere,pause,resume(){if(ready&&active&&route.length&&index<route.length){moving=true;report()}},setActive(on){active=on;if(!on)pause();else resize()},canEnter,manual(key,on){if(on&&ready&&active){if(posture!=='standing'){stand();return}targetSeat=null;turning=false;keys.add(key);moving=false;destination=null;route=[];index=0}else keys.delete(key)},setAvatar(id){void setAvatar(id)},dispose(){dead=true;avatarGeneration++;avatarAbort.abort();cancelAnimationFrame(frame);observer.disconnect();canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',cancelPointer);canvas.removeEventListener('pointerleave',cancelPointer);canvas.removeEventListener('wheel',wheel);canvas.removeEventListener('webglcontextlost',lost);window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',blur);document.removeEventListener('visibilitychange',visibility);mixer?.stopAllAction();if(avatar)mixer?.uncacheRoot(avatar);gardenCharacter?.dispose();residents?.dispose();scene.traverse(o=>{const m=o as T.Mesh;if(m.isMesh){resources.add(m.geometry);for(const mat of Array.isArray(m.material)?m.material:[m.material]){materials.add(mat);for(const v of Object.values(mat))if(v instanceof T.Texture)textures.add(v)}}});for(const g of resources)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();env.dispose();renderer.dispose()}};
+ return {go,visitLandmark,tossCoin,enter,sit,autoSeat,stand,exit,sitHere,pause,resume(){if(ready&&active&&route.length&&index<route.length){moving=true;report()}},setActive(on){active=on;if(!on)pause();else resize()},canEnter,manual(key,on){if(on&&ready&&active){if(posture!=='standing'){stand();return}targetSeat=null;turning=false;keys.add(key);moving=false;destination=null;route=[];index=0}else keys.delete(key)},setAvatar(id){void setAvatar(id)},dispose(){dead=true;avatarGeneration++;avatarAbort.abort();cancelAnimationFrame(frame);observer.disconnect();canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',cancelPointer);canvas.removeEventListener('pointerleave',cancelPointer);canvas.removeEventListener('wheel',wheel);canvas.removeEventListener('webglcontextlost',lost);window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',blur);document.removeEventListener('visibilitychange',visibility);mixer?.stopAllAction();if(avatar)mixer?.uncacheRoot(avatar);gardenCharacter?.dispose();residents?.dispose();disposeLandscape?.();scene.traverse(o=>{const m=o as T.Mesh;if(m.isMesh){resources.add(m.geometry);for(const mat of Array.isArray(m.material)?m.material:[m.material]){materials.add(mat);for(const v of Object.values(mat))if(v instanceof T.Texture)textures.add(v)}}});for(const g of resources)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();env.dispose();renderer.dispose()}};
 }
