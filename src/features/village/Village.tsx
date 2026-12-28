@@ -30,7 +30,7 @@ export default function Village({onClose,onList,onProfile,avatarId='haneul',acti
   {!ready&&!failed&&<section className={s.loading} role="status"><div className={s.loadingIcon}>⌂</div><h1>마음정원에 들어가고 있어요.</h1><p>건물과 정원의 3D 공간을 준비합니다.</p><div className={s.loadTrack}><i style={{width:`${load.done/load.total*100}%`}}/></div><small>{load.done} / {load.total}</small></section>}
   {failed&&<section className={s.error} role="alert"><h2>마을을 불러오지 못했어요.</h2><p>연결 상태와 브라우저의 그래픽 지원을 확인해 주세요.</p><button onClick={()=>window.location.reload()}>다시 불러오기</button><button onClick={onList}>공간 목록으로 보기</button></section>}
   {ready&&!failed&&<>
-   <div className={s.status} aria-live="polite">
+   <div className={s.status} style={!frame.room&&!frame.moving?{bottom:180}:undefined} aria-live="polite">
     {frame.moving ? <span>{frame.destination ? placeOf(frame.destination).name : landmarkOnRoute==='pond' ? '소원 연못' : landmarkOnRoute==='wish-stone' ? '소원 비석' : '선택한 공간'}으로 걸어가고 있어요.</span> : frame.room ? (frame.posture==='standing' && !frame.moving ?
       <>
        <span>{placeOf(frame.room).name} · 앉을 자리를 선택해 주세요.</span>
