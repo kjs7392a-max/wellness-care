@@ -45,9 +45,9 @@ export default function Village({onClose,onList,onProfile,avatarId='haneul',acti
         <button type="button" onClick={()=>{setShowSeats(false);stage.current?.autoSeat()}}>자동으로 앉기</button>
        </div>
       </> : frame.posture==='seated' ?
-      <><span>{frame.room==='temple'&&pilotVillage?(frame.templeActivity==='bowing'?'불당 · 잠시 고개와 허리를 숙여 절하고 있어요.':frame.templeActivity==='meditating'?'불당 · 고요하게 명상하고 있어요.':'불당 · 절하거나 명상할 수 있어요.'):placeOf(frame.room).name+' · 편안하게 머무르세요.'}</span>
+      <><span>{frame.room==='temple'&&pilotVillage?(frame.templeActivity==='bowing'?'불당 · 일어서서 무릎을 꿇고 오체투지 절을 올리고 있어요.':frame.templeActivity==='meditating'?'불당 · 고요하게 명상하고 있어요.':'불당 · 절하거나 명상할 수 있어요.'):placeOf(frame.room).name+' · 편안하게 머무르세요.'}</span>
        {pilotVillage&&frame.room==='temple'&&<div className={s.actions}>
-        <button type="button" disabled={frame.templeActivity==='bowing'} onClick={()=>stage.current?.templeAction('bow')}>🙏 절하기</button>
+        <button type="button" disabled={frame.templeActivity==='bowing'} onClick={()=>stage.current?.templeAction('bow')}>🙏 오체투지 절하기</button>
         <button type="button" onClick={()=>stage.current?.templeAction(frame.templeActivity==='meditating'?'stop':'meditate')}>{frame.templeActivity==='meditating'?'명상 마치기':'🧘 명상하기'}</button>
        </div>}
        <button type="button" onClick={()=>setShowSeats(v=>!v)} aria-expanded={showSeats}>자리 변경</button>
