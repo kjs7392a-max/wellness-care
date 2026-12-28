@@ -158,7 +158,7 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
    if(avatar){person.remove(avatar);gardenCharacter?.dispose();gardenCharacter=null;mixer?.stopAllAction();if(mixer)mixer.uncacheRoot(avatar);}
    gardenCharacter=next;avatar=next.root;
    // 기존 마음정원과 같은 모델. 기존 마을 이동 경로·건물·상호작용은 보존.
-   avatar.scale.setScalar(.95);
+   avatar.scale.setScalar(.95*1.3);
    person.add(avatar);
    mixer=null;walkAction=null;idleAction=null;sitAction=null;seatedAction=null;riseAction=null;
    pose=null;ritualPose=null;avatarMoving=false;
