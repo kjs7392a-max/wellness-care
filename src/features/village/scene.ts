@@ -296,7 +296,7 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   if(didMove)person.rotation.y=Math.atan2(position.x-before.x,position.z-before.z);
   // The ritual is performed on the mat in front of the altar:
   // rise fully before kneeling, then lower the whole body toward floor level.
-  const bowLift=activeBow?(.28*activeBow.standing-.42*activeBow.kneeling-.13*activeBow.prostrate):0;
+  const bowLift=activeBow?(.28*activeBow.standing-.20*activeBow.kneeling-.06*activeBow.prostrate):0;
   const bowForward=activeBow?.prostrate ? .22*activeBow.prostrate : 0;
   person.position.set(
     position.x*villageScale+Math.sin(person.rotation.y)*bowForward,
@@ -362,8 +362,8 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
       // '산사' 스타일 절 동작 감상용 3/4 측면 샷.
       // 전신/무릎/양손이 확실히 보이도록 인물 앞쪽에서 촬영한다.
       // Character faces local -Z (seat yaw = building yaw + PI).
-      const offsetX=2.45,offsetZ=-3.75;
-      desired.set(person.position.x+offsetX*c+offsetZ*sin,groundY+2.65,
+      const offsetX=1.95,offsetZ=-3.10;
+      desired.set(person.position.x+offsetX*c+offsetZ*sin,groundY+2.10,
         person.position.z-offsetX*sin+offsetZ*c);
       look.set(person.position.x,groundY+.65,person.position.z);
     }else{
@@ -376,7 +376,7 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   }
   // Change FOV together with the ritual camera; restore the normal view afterwards.
   if(opts.pilotVillage){
-    const targetFov=activeBow?39:54;
+    const targetFov=activeBow?35:54;
     const nextFov=T.MathUtils.lerp(camera.fov,targetFov,Math.min(1,dt*6));
     if(Math.abs(nextFov-camera.fov)>.015){camera.fov=nextFov;camera.updateProjectionMatrix()}
   }
