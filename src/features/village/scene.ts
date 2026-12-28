@@ -160,7 +160,7 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
    }
   }
  });
- const seasonal=opts.pilotVillage?decorateGardenSeason(scene,worldRoot,koreanSeason(),groundMat,grassMat,flowers,trees.map(([x,z])=>({x,z})),random,height):null;
+ const seasonal=opts.pilotVillage?decorateGardenSeason(scene,worldRoot,koreanSeason(),groundMat,grassMat,flowers,trees.map(([x,z])=>({x,z})),random,height,Array.from(newInteriors.entries()).map(([id,building])=>({id,roof:building.roof}))):null;
  const lampPromise=asset('garden-lamp').then(model=>{const positions:Point[]=[];for(const [a,b]of OUTDOOR_EDGES){const p=NODES[a],q=NODES[b],len=distance(p,q);for(let t=3;t<len-2;t+=9){const dx=(q.x-p.x)/len,dz=(q.z-p.z)/len;positions.push({x:p.x+dx*t-dz*2.4,z:p.z+dz*t+dx*2.4})}}for(const p of positions){const root=model.clone(true);root.position.set(p.x,0,p.z);worldRoot.add(root);const light=new T.PointLight('#ffd19a',2.4,5,2);light.position.set(p.x,1.1,p.z);worldRoot.add(light)}});
  const gatePromise=asset('garden-gate').then(root=>{root.position.set(0,0,26);worldRoot.add(root)});
  const residents=opts.pilotVillage?createGardenResidents(scene,villageScale,villageHeightScale):null;
