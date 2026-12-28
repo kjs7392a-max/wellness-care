@@ -1,5 +1,7 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
+import {Chibi} from '../wellness/walk/walk-chibi';
+import {avatarOf} from '../wellness/space-avatars';
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {freeFloor,freePath,cursorSeat,cursorPath} from './free-navigation';
@@ -47,12 +49,29 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
  const lampPromise=asset('garden-lamp').then(model=>{const positions:Point[]=[];for(const [a,b]of OUTDOOR_EDGES){const p=NODES[a],q=NODES[b],len=distance(p,q);for(let t=3;t<len-2;t+=9){const dx=(q.x-p.x)/len,dz=(q.z-p.z)/len;positions.push({x:p.x+dx*t-dz*2.4,z:p.z+dz*t+dx*2.4})}}for(const p of positions){const root=model.clone(true);root.position.set(p.x,0,p.z);scene.add(root);const light=new T.PointLight('#ffd19a',2.4,5,2);light.position.set(p.x,1.1,p.z);scene.add(light)}});
  const gatePromise=asset('garden-gate').then(root=>{root.position.set(0,0,26);scene.add(root)});
  const person=new T.Group();person.position.set(START.x,.08,START.z);person.rotation.y=Math.PI;scene.add(person);let avatar:T.Group|null=null,mixer:T.AnimationMixer|null=null,walkAction:T.AnimationAction|null=null,idleAction:T.AnimationAction|null=null,avatarMoving=false;
+ let gardenCharacter:Chibi|null=null;
  let sitAction:T.AnimationAction|null=null,seatedAction:T.AnimationAction|null=null,riseAction:T.AnimationAction|null=null,pose:ReturnType<typeof floorPose>|null=null,ritualPose:ReturnType<typeof templePose>|null=null,posture:VillageFrame['posture']='standing',postureTime=0,chosenSeat:Seat|null=null,pending:(()=>void)|null=null,targetSeat:Seat|null=null,turning=false;
  const cursorMat=new T.MeshBasicMaterial({color:'#fff1b6',transparent:true,opacity:.95,depthWrite:false,side:T.DoubleSide});materials.add(cursorMat);const cursorGeo=new T.RingGeometry(.43,.49,48);resources.add(cursorGeo);const cursorRing=new T.Mesh(cursorGeo,cursorMat);cursorRing.rotation.x=-Math.PI/2;cursorRing.visible=false;scene.add(cursorRing);let hovered:Seat|null=null;
  const seatMarkers:T.Mesh[]=[];const markerGeo=new T.RingGeometry(.42,.48,36);resources.add(markerGeo);
  for(const seat of SEATS){const mat=new T.MeshBasicMaterial({color:'#f5df9d',transparent:true,opacity:.8,depthWrite:false,side:T.DoubleSide});materials.add(mat);const marker=new T.Mesh(markerGeo,mat);marker.rotation.x=-Math.PI/2;marker.position.set(seat.point.x,floorHeight(seat.point)+.025,seat.point.z);marker.userData.seat=seat.id;marker.visible=false;scene.add(marker);seatMarkers.push(marker)}
  const avatarAbort=new AbortController();
- async function setAvatar(id:string,initial=false){const generation=++avatarGeneration,key=avatarModel(id);try{const [gltf,data]=await Promise.all([loader.loadAsync('/wellness/space/3d/'+key+'.glb'),fetch('/wellness/space/3d/'+key+'.anim.json',{signal:avatarAbort.signal}).then(r=>{if(!r.ok)throw Error('Avatar unavailable');return r.json()})]);if(dead||generation!==avatarGeneration){disposeRoot(gltf.scene);return}if(avatar){person.remove(avatar);mixer?.stopAllAction();mixer?.uncacheRoot(avatar);disposeRoot(avatar)}avatar=gltf.scene;avatar.scale.setScalar(1.85);avatar.traverse(o=>{const m=o as T.Mesh;if(m.isMesh){m.castShadow=true;m.frustumCulled=false}});person.add(avatar);mixer=new T.AnimationMixer(avatar);const clip=T.AnimationClip.parse(data.clips.walk);walkAction=mixer.clipAction(clip);walkAction.setEffectiveTimeScale(2.4/Math.max(.4,data.walk.travelPerHipH*data.walk.hipsWorldH*1.85/clip.duration));idleAction=mixer.clipAction(T.AnimationUtils.subclip(T.AnimationClip.parse(data.clips.sitdown),'standing',0,1,30));idleAction.play();pose=floorPose(avatar);ritualPose=templePose(avatar);const once=(name:string)=>{const action=mixer!.clipAction(T.AnimationClip.parse(data.clips[name]));action.setLoop(T.LoopOnce,1);action.clampWhenFinished=true;return action};sitAction=once('sitdown');seatedAction=mixer.clipAction(T.AnimationClip.parse(data.clips.seat));riseAction=once('standup');avatarMoving=false;if(posture!=='standing'){posture=posture==='praying'||posture==='bowing'?'praying':'sitting';postureTime=0;idleAction.stop();(posture==='praying'?idleAction:chosenSeat?.floor?seatedAction:sitAction).reset().play()}if(initial){loaded++;events.loading(loaded,9)}}catch{if(!dead)events.error()}}
+ async function setAvatar(id:string,initial=false){
+  const generation=++avatarGeneration;
+  try {
+   const def=avatarOf(id)??avatarOf('haneul');
+   if(!def)throw new Error('Avatar not found');
+   const next=new Chibi(def.id,def);
+   if(dead||generation!==avatarGeneration){next.dispose();return}
+   if(avatar){person.remove(avatar);gardenCharacter?.dispose();gardenCharacter=null;mixer?.stopAllAction();if(mixer)mixer.uncacheRoot(avatar);}
+   gardenCharacter=next;avatar=next.root;
+   // 기존 마음정원과 같은 모델. 기존 마을 이동 경로·건물·상호작용은 보존.
+   avatar.scale.setScalar(.95);
+   person.add(avatar);
+   mixer=null;walkAction=null;idleAction=null;sitAction=null;seatedAction=null;riseAction=null;
+   pose=null;ritualPose=null;avatarMoving=false;
+   if(initial){loaded++;events.loading(loaded,9)}
+  }catch{if(!dead)events.error()}
+ }
  Promise.all([...buildingPromises,treePromise,lampPromise,gatePromise,setAvatar(avatarId,true)]).then(()=>{if(!dead){ready=true;events.ready()}}).catch(()=>{if(!dead)events.error()});
  let position:Point={...START},route:Point[]=[],index=0,moving=false,destination:RoomId|null=null,frame=0,last=performance.now(),lastReport=0,yaw=0,tilt=.42,zoom=7.3,dragging=false,didDrag=false,downX=0,downY=0,lastX=0,lastY=0;
  const keys=new Set<string>();
@@ -96,6 +115,7 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
    if(Math.abs(delta)<.035){person.rotation.y=targetSeat.yaw;chosenSeat=targetSeat;targetSeat=null;turning=false;posture=ritualFor(roomAt(position))?'praying':'sitting';postureTime=0;play(posture==='praying'?idleAction:chosenSeat.floor?seatedAction:sitAction,posture==='praying'?.25:chosenSeat.floor?1.6:.25);report()}
   }
   if(mixer&&walkAction&&idleAction){if(posture==='standing'&&didMove!==avatarMoving){play(didMove?walkAction:idleAction,.18)}avatarMoving=didMove;mixer.update(dt)}
+  if(gardenCharacter){gardenCharacter.pose.walking=didMove&&posture==='standing';gardenCharacter.pose.seated=posture!=='standing'&&posture!=='rising';gardenCharacter.pose.floor=!!chosenSeat?.floor;gardenCharacter.pose.talking=false;gardenCharacter.update(dt)}
   if(avatar){avatar.position.set(0,0,0);avatar.updateWorldMatrix(true,true)}
   if(posture!=='standing')cursorRing.visible=false;
   if(chosenSeat&&(posture==='praying'||posture==='bowing')){
@@ -120,5 +140,5 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   for(const marker of seatMarkers)marker.visible=false;
   const rect=canvas.getBoundingClientRect();events.labels([...PLACES.map(p=>{const v=new T.Vector3(p.position.x,p.labelHeight,p.position.z).project(camera);return {id:p.id,x:(v.x*.5+.5)*rect.width,y:(-.5*v.y+.5)*rect.height,visible:!inside&&v.z>-1&&v.z<1&&v.x>-1.3&&v.x<1.3&&v.y>-1.3&&v.y<1.3}}),...SEATS.map(s=>{const v=new T.Vector3(s.point.x,s.hipHeight+.25,s.point.z).project(camera);return {id:s.room,seat:s.id,x:(v.x*.5+.5)*rect.width,y:(-.5*v.y+.5)*rect.height,visible:s.room===inside&&posture==='standing'&&v.z>-1&&v.z<1&&Math.abs(v.x)<1&&Math.abs(v.y)<.9}})]);
   if(now-lastReport>150){report();lastReport=now}renderer.render(scene,camera)}frame=requestAnimationFrame(draw)}frame=requestAnimationFrame(draw);
- return {go,enter,sit,stand,exit,sitHere,pause,resume(){if(ready&&active&&route.length&&index<route.length){moving=true;report()}},setActive(on){active=on;if(!on)pause();else resize()},canEnter,manual(key,on){if(on&&ready&&active){if(posture!=='standing'){stand();return}targetSeat=null;turning=false;keys.add(key);moving=false;destination=null;route=[];index=0}else keys.delete(key)},setAvatar(id){void setAvatar(id)},dispose(){dead=true;avatarGeneration++;avatarAbort.abort();cancelAnimationFrame(frame);observer.disconnect();canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',cancelPointer);canvas.removeEventListener('pointerleave',cancelPointer);canvas.removeEventListener('wheel',wheel);canvas.removeEventListener('webglcontextlost',lost);window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',blur);document.removeEventListener('visibilitychange',visibility);mixer?.stopAllAction();if(avatar)mixer?.uncacheRoot(avatar);scene.traverse(o=>{const m=o as T.Mesh;if(m.isMesh){resources.add(m.geometry);for(const mat of Array.isArray(m.material)?m.material:[m.material]){materials.add(mat);for(const v of Object.values(mat))if(v instanceof T.Texture)textures.add(v)}}});for(const g of resources)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();env.dispose();renderer.dispose()}};
+ return {go,enter,sit,stand,exit,sitHere,pause,resume(){if(ready&&active&&route.length&&index<route.length){moving=true;report()}},setActive(on){active=on;if(!on)pause();else resize()},canEnter,manual(key,on){if(on&&ready&&active){if(posture!=='standing'){stand();return}targetSeat=null;turning=false;keys.add(key);moving=false;destination=null;route=[];index=0}else keys.delete(key)},setAvatar(id){void setAvatar(id)},dispose(){dead=true;avatarGeneration++;avatarAbort.abort();cancelAnimationFrame(frame);observer.disconnect();canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',cancelPointer);canvas.removeEventListener('pointerleave',cancelPointer);canvas.removeEventListener('wheel',wheel);canvas.removeEventListener('webglcontextlost',lost);window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',blur);document.removeEventListener('visibilitychange',visibility);mixer?.stopAllAction();if(avatar)mixer?.uncacheRoot(avatar);gardenCharacter?.dispose();scene.traverse(o=>{const m=o as T.Mesh;if(m.isMesh){resources.add(m.geometry);for(const mat of Array.isArray(m.material)?m.material:[m.material]){materials.add(mat);for(const v of Object.values(mat))if(v instanceof T.Texture)textures.add(v)}}});for(const g of resources)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();env.dispose();renderer.dispose()}};
 }
