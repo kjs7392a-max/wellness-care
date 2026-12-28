@@ -451,6 +451,7 @@ export default function WalkProto({ onExit, embedded = false, initialMe, pilot2D
               );
             })}
           </div>
+          {!pilot2D && (<>
           <div style={sx("display:flex; flex-direction:column; gap:6px")}>
             <span style={sx("font-size:12px; font-weight:800; color:#4d6a5a")}>나이대</span>
             <div style={sx("display:grid; grid-template-columns:repeat(5,1fr); gap:5px")}>
@@ -465,6 +466,7 @@ export default function WalkProto({ onExit, embedded = false, initialMe, pilot2D
                 style={{...sx("cursor:pointer; padding:7px 10px; border-radius:999px; font-size:11px; font-weight:700"), background:(colors.style ?? "default") === h.id ? "#5f8a6e" : "#edf3ee", color:(colors.style ?? "default") === h.id ? "#fff" : "#456251", border:"1px solid #cbded0"}}>{h.label}</button>)}
             </div>
           </div>
+          </>)}
           {!pilot2D && (<>
           <SwatchRow label="머리색" items={HAIR_SWATCHES} value={colors.hair} base={avatarOf(me)?.hair ?? "#3a2a22"} onPick={(id) => setColors((c) => ({ ...c, hair: id }))} />
           <SwatchRow label="옷 색" items={TOP_SWATCHES} value={colors.top} base={avatarOf(me)?.shirt ?? "#a9c2e8"} onPick={(id) => setColors((c) => ({ ...c, top: id }))} />
