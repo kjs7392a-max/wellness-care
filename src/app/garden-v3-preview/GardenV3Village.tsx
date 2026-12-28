@@ -3,15 +3,17 @@ import {useEffect,useRef,useState} from "react";
 import * as T from "three";
 import {GLTFLoader} from "three/examples/jsm/loaders/GLTFLoader.js";
 import {OrbitControls} from "three/examples/jsm/controls/OrbitControls.js";
+import {createGardenV3Residents} from "./garden-v3-residents";
 
 export type GardenRoom="temple"|"church"|"cathedral"|"meditation";
+const EXPAND=1.6;
 const SITES:{id:GardenRoom;name:string;x:number;z:number;yaw:number;scale:number}[]=[
  {id:"temple",name:"불당",x:-34,z:-19,yaw:-2.10,scale:.64},
  {id:"church",name:"교회",x:-13,z:-37,yaw:-2.81,scale:.59},
  {id:"cathedral",name:"성당",x:17,z:-36,yaw:2.71,scale:.56},
  {id:"meditation",name:"명상룸",x:36,z:-12,yaw:1.92,scale:.66},
-];
-const START=new T.Vector3(0,.08,29);
+].map(site=>({...site,x:site.x*EXPAND,z:site.z*EXPAND}));
+const START=new T.Vector3(0,.08,29*EXPAND);
 const HOUSE_ASSET=(id:GardenRoom)=>"/wellness/v3/"+id+".glb";
 const PALETTE={sage:0x839a79,moss:0x56744f,forest:0x345c45,soil:0xbdb293,sand:0xd7c5a1,stone:0xccc8b8};
 
@@ -26,22 +28,22 @@ function prepareVillage(canvas:HTMLCanvasElement,enter:(id:GardenRoom)=>void,onR
 
  const scene=new T.Scene();
  scene.background=new T.Color("#bbd4d2");
- scene.fog=new T.Fog("#bbd4d2",90,220);
- const camera=new T.PerspectiveCamera(47,1,.2,310);
- camera.position.set(0,37,73);
+ scene.fog=new T.Fog("#bbd4d2",155,390);
+ const camera=new T.PerspectiveCamera(54,1,.2,520);
+ camera.position.set(0,50,107);
  const controls=new OrbitControls(camera,canvas);
  controls.enableDamping=true;controls.dampingFactor=.06;
  controls.enablePan=false;
- controls.minDistance=11;controls.maxDistance=116;
+ controls.minDistance=8;controls.maxDistance=215;
  controls.minPolarAngle=.23;controls.maxPolarAngle=1.32;
- controls.target.set(0,1,-8);
+ controls.target.set(0,1,-17);
  controls.update();
  scene.add(new T.HemisphereLight("#f4f0da","#536947",1.85));
  const sun=new T.DirectionalLight("#ffe6bc",2.45);
  sun.position.set(-31,64,42);
  sun.castShadow=true;
  sun.shadow.mapSize.set(window.innerWidth<700?1024:2048,window.innerWidth<700?1024:2048);
- Object.assign(sun.shadow.camera,{left:-95,right:95,top:95,bottom:-95,near:1,far:180});
+ Object.assign(sun.shadow.camera,{left:-150,right:150,top:150,bottom:-150,near:1,far:250});
  sun.shadow.bias=-.00018;sun.shadow.normalBias=.055;
  scene.add(sun,sun.target);
  const fill=new T.DirectionalLight("#bbdbd9",.75);fill.position.set(28,20,-33);scene.add(fill);
@@ -55,9 +57,9 @@ function prepareVillage(canvas:HTMLCanvasElement,enter:(id:GardenRoom)=>void,onR
  const mesh=(g:T.BufferGeometry,m:T.Material,x:number,y:number,z:number,parent:T.Object3D=scene)=>{
    geometry.add(g);const o=new T.Mesh(g,m);o.position.set(x,y,z);o.receiveShadow=true;parent.add(o);return o;
  };
- const ground=mesh(new T.CircleGeometry(100,96),grass,0,-.16,-4);
+ const ground=mesh(new T.CircleGeometry(158,112),grass,0,-.16,-6);
  ground.rotation.x=-Math.PI/2;
- const edge=mesh(new T.CylinderGeometry(57,57,.38,96),stone,0,-.29,-4);
+ const edge=mesh(new T.CylinderGeometry(145,145,.38,112),stone,0,-.29,-6);
  edge.receiveShadow=true;
  const trail=(a:T.Vector3,b:T.Vector3,width=1.32)=>{
    const delta=new T.Vector3().subVectors(b,a),length=delta.length();
@@ -65,8 +67,8 @@ function prepareVillage(canvas:HTMLCanvasElement,enter:(id:GardenRoom)=>void,onR
    seg.rotation.y=Math.atan2(delta.x,delta.z);
    return seg;
  };
- const center=new T.Vector3(0,0,1);
- const fork=new T.Vector3(0,0,-12);
+ const center=new T.Vector3(0,0,1*EXPAND);
+ const fork=new T.Vector3(0,0,-12*EXPAND);
  trail(START,center,2.5);trail(center,fork,2.6);
  for(const s of SITES){
    const turn=new T.Vector3(s.x*.62,0,s.z*.62);
@@ -75,51 +77,51 @@ function prepareVillage(canvas:HTMLCanvasElement,enter:(id:GardenRoom)=>void,onR
    const round=mesh(new T.CylinderGeometry(6.3,6.3,.055,56),stone,s.x,-.09,s.z);
    round.receiveShadow=true;
  }
- const plaza=mesh(new T.CylinderGeometry(9.5,9.5,.065,64),paving,0,-.09,1);
+ const plaza=mesh(new T.CylinderGeometry(14.2,14.2,.065,64),paving,0,-.09,1*EXPAND);
  plaza.receiveShadow=true;
  // Meaningful natural landmarks; not a row of destination selector buttons.
- const pond=new T.Mesh(new T.CircleGeometry(6.3,64),water);
- pond.rotation.x=-Math.PI/2;pond.scale.set(1.4,.92,1);pond.position.set(-13,-.04,10);
+ const pond=new T.Mesh(new T.CircleGeometry(9.3,64),water);
+ pond.rotation.x=-Math.PI/2;pond.scale.set(1.4,.92,1);pond.position.set(-22,-.04,16);
  scene.add(pond);geometry.add(pond.geometry);
  for(let i=0;i<34;i++){
    const t=i/34*Math.PI*2;
-   const x=-13+Math.cos(t)*9.2,z=10+Math.sin(t)*6.65;
+   const x=-22+Math.cos(t)*13.5,z=16+Math.sin(t)*9.6;
    const rock=mesh(new T.DodecahedronGeometry(.45,0),stone,x,-.01,z);
    rock.scale.set(.75+(i%3)*.24,.40,.85);rock.rotation.y=t;
  }
- const wishing=mesh(new T.DodecahedronGeometry(1.25,1),stone,16,1.05,8);
+ const wishing=mesh(new T.DodecahedronGeometry(1.9,1),stone,27,1.45,14);
  wishing.scale.set(.85,1.24,.65);wishing.castShadow=true;
- const wishingBase=mesh(new T.CylinderGeometry(1.65,1.83,.36,9),paving,16,.08,8);
+ const wishingBase=mesh(new T.CylinderGeometry(2.3,2.55,.36,9),paving,27,.08,14);
  wishingBase.castShadow=true;
 
  // Instanced trees and path flowers keep the scene visually full without hundreds of draw calls.
- const count=112,geomStem=new T.CylinderGeometry(.16,.25,2.6,7),geomCrown=new T.ConeGeometry(1.75,5.2,8);
+ const count=150,geomStem=new T.CylinderGeometry(.22,.35,3.6,7),geomCrown=new T.ConeGeometry(2.45,7.0,8);
  const stems=new T.InstancedMesh(geomStem,trunk,count);
  const canopy=new T.InstancedMesh(geomCrown,leaf,count);
  geometry.add(geomStem);geometry.add(geomCrown);
  const dummy=new T.Object3D();let placed=0,attempt=0;
  const random=(()=>{let n=811;return()=>{n=n*16807%2147483647;return (n-1)/2147483646}})();
  const nearPath=(x:number,z:number)=> {
-   if(Math.hypot(x,z-1)<11||Math.hypot(x+13,z-10)<12)return true;
-   if(Math.hypot(x-16,z-8)<6)return true;
-   if(SITES.some(s=>Math.hypot(s.x-x,s.z-z)<14))return true;
-   if(Math.abs(x)<5&&z>-13&&z<36)return true;
+   if(Math.hypot(x,z-2)<16||Math.hypot(x+22,z-16)<18)return true;
+   if(Math.hypot(x-27,z-14)<10)return true;
+   if(SITES.some(s=>Math.hypot(s.x-x,s.z-z)<18))return true;
+   if(Math.abs(x)<7&&z>-22&&z<58)return true;
    return false;
  };
  while(placed<count&&attempt++<5000){
-   const x=(random()-.5)*155,z=(random()-.5)*145-2;
-   if(nearPath(x,z)||Math.hypot(x,z+4)>83)continue;
+   const x=(random()-.5)*255,z=(random()-.5)*240-5;
+   if(nearPath(x,z)||Math.hypot(x,z+6)>132)continue;
    const scl=.7+random()*.9;
-   dummy.position.set(x,1.3*scl,z);dummy.scale.set(scl,scl,scl);
+   dummy.position.set(x,1.8*scl,z);dummy.scale.set(scl,scl,scl);
    dummy.rotation.y=random()*6.28;dummy.updateMatrix();stems.setMatrixAt(placed,dummy.matrix);
-   dummy.position.y=4.4*scl;dummy.rotation.y=random()*6.28;dummy.updateMatrix();canopy.setMatrixAt(placed,dummy.matrix);
+   dummy.position.y=5.8*scl;dummy.rotation.y=random()*6.28;dummy.updateMatrix();canopy.setMatrixAt(placed,dummy.matrix);
    placed++;
  }
  stems.count=canopy.count=placed;stems.castShadow=true;canopy.castShadow=true;scene.add(stems,canopy);
- const flowers=new T.InstancedMesh(new T.DodecahedronGeometry(.17,0),flower[0],340);
+ const flowers=new T.InstancedMesh(new T.DodecahedronGeometry(.25,0),flower[0],500);
  geometry.add(flowers.geometry);
- for(let i=0;i<340;i++){
-   const a=random()*Math.PI*2,r=9.8+random()*37;
+ for(let i=0;i<500;i++){
+   const a=random()*Math.PI*2,r=14+random()*61;
    const x=Math.sin(a)*r,z=Math.cos(a)*r;
    dummy.position.set(x,.1,z);dummy.rotation.set(random(),random()*6,0);
    dummy.scale.setScalar(.5+random()*1.4);dummy.updateMatrix();flowers.setMatrixAt(i,dummy.matrix);
@@ -127,7 +129,7 @@ function prepareVillage(canvas:HTMLCanvasElement,enter:(id:GardenRoom)=>void,onR
  scene.add(flowers);
  // Low benches look intentional on the winding paths.
  const benchWood=mat(0x876d51),benchLeg=mat(0x59604c);
- for(const [x,z,yaw] of [[-3,14,.32],[8,-5,-.6],[-25,-6,.5],[23,-5,-.7]]){
+ for(const [x,z,yaw] of [[-4,21,.32],[13,-8,-.6],[-40,-9,.5],[36,-9,-.7]]){
    const group=new T.Group();group.position.set(x,0,z);group.rotation.y=yaw;scene.add(group);
    mesh(new T.BoxGeometry(2.8,.19,.62),benchWood,0,.55,0,group);
    mesh(new T.BoxGeometry(2.8,.72,.14),benchWood,0,.96,-.30,group);
@@ -141,8 +143,9 @@ function prepareVillage(canvas:HTMLCanvasElement,enter:(id:GardenRoom)=>void,onR
  const face=mesh(new T.SphereGeometry(.38,22,15),mat(0xebc9aa),0,1.85,0,player);
  face.castShadow=true;
  mesh(new T.SphereGeometry(.405,22,12,0,Math.PI*2,0,Math.PI*.48),mat(0x423a37),0,1.96,0,player).castShadow=true;
+ const residents=createGardenV3Residents(scene,EXPAND);
  const loader=new GLTFLoader();
- let dead=false,frames=0,readyCount=0,started=false,travel:{id:GardenRoom;points:T.Vector3[];index:number}|null=null;
+ let dead=false,frames=0,readyCount=0,travel:{id:GardenRoom;points:T.Vector3[];index:number}|null=null;
  let follow=false,clock=new T.Clock();
  // Clicking a visible building (not only its HUD button) starts the same path.
  const raycaster=new T.Raycaster();
@@ -186,7 +189,7 @@ function prepareVillage(canvas:HTMLCanvasElement,enter:(id:GardenRoom)=>void,onR
    if(dead||readyCount!==4||travel)return false;
    const site=SITES.find(s=>s.id===id)!;
    const door=new T.Vector3(site.x-Math.sin(site.yaw)*7.3,.08,site.z-Math.cos(site.yaw)*7.3);
-   travel={id,points:[new T.Vector3(0,.08,1),new T.Vector3(site.x*.62,.08,site.z*.62),door],index:0};
+   travel={id,points:[new T.Vector3(0,.08,1*EXPAND),new T.Vector3(site.x*.62,.08,site.z*.62),door],index:0};
    follow=true;return true;
  };
  const resize=()=>{
@@ -197,6 +200,7 @@ function prepareVillage(canvas:HTMLCanvasElement,enter:(id:GardenRoom)=>void,onR
  const render=()=>{
    if(dead)return;frames=requestAnimationFrame(render);
    const dt=Math.min(.055,clock.getDelta());
+   residents.update(dt,clock.elapsedTime);
    if(travel){
      const to=travel.points[travel.index];
      const delta=to.clone().sub(player.position);
@@ -223,13 +227,13 @@ function prepareVillage(canvas:HTMLCanvasElement,enter:(id:GardenRoom)=>void,onR
  return {
    choose,
    reset(){
-     follow=false;camera.position.set(0,37,73);controls.target.set(0,1,-8);controls.update();
+     follow=false;camera.position.set(0,50,107);controls.target.set(0,1,-17);controls.update();
    },
    dispose(){
      dead=true;cancelAnimationFrame(frames);observer.disconnect();
      canvas.removeEventListener("pointerdown",pointerDown);
      canvas.removeEventListener("pointerup",pointerUp);
-     controls.dispose();
+     controls.dispose();residents.dispose();
      for(const object of owned){
        object.traverse(o=>{if(o instanceof T.Mesh){
          o.geometry.dispose();
@@ -270,7 +274,7 @@ export default function GardenV3Village({onEnter}:{onEnter:(id:GardenRoom)=>void
      <div style={{borderRadius:16,background:"rgba(252,249,237,.93)",padding:"13px 17px",boxShadow:"0 5px 24px #12382420",pointerEvents:"auto"}}>
        <div style={{fontSize:11,letterSpacing:1,color:"#527361"}}>마음이 쉬어가는 3D 정원</div>
        <h1 style={{fontSize:22,color:"#294936",margin:"4px 0 0"}}>마음정원</h1>
-       <div style={{fontSize:12,color:"#52705a",marginTop:5}}>{going?"선택한 공간까지 걸어가고 있어요.":"산책하며 머물 곳을 골라보세요."}</div>
+       <div style={{fontSize:12,color:"#52705a",marginTop:5}}>{going?"선택한 공간까지 걸어가고 있어요.":"넓어진 정원 · 산책하는 주민 14명 · 4개 공간"}</div>
      </div>
      <a href="/garden-v2-preview" style={{background:"rgba(252,249,237,.93)",padding:"10px 12px",borderRadius:11,textDecoration:"none",color:"#355641",fontSize:12,pointerEvents:"auto"}}>이전 V2 보기</a>
    </header>
