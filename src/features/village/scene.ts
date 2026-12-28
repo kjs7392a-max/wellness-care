@@ -17,10 +17,10 @@ import {dragOrbit,orbitOffset} from './camera-orbit';
 import {SEATS,seatOf,roomAt,floorHeight,interiorEntry,toWorld,OUTDOOR_EDGES,type Seat,PLACES,START,NODES,EDGES,pathBetween,closestEdge,walkable,nearbyRoom,moveToward,distance,avatarModel,placeOf,type Point,type RoomId} from './navigation';
 export interface VillageFrame{position:Point;moving:boolean;near:RoomId|null;destination:RoomId|null;remaining:number;room:RoomId|null;seat:string|null;posture:'standing'|'praying'|'bowing'|'sitting'|'seated'|'rising';landmark:'pond'|'wish-stone'|null;coinCount:number;templeActivity:'bowing'|'meditating'|null}
 export interface LabelPoint{id:RoomId;x:number;y:number;visible:boolean;seat?:string}
-export interface VillageStage{templeAction(action:'bow'|'meditate'|'stop'):void;go(id:RoomId):void;visitLandmark(id:'pond'|'wish-stone'):void;tossCoin():void;pause():void;resume():void;setActive(on:boolean):void;canEnter(id:RoomId):boolean;enter(id:RoomId):void;sit(id:string):void;autoSeat():void;stand():void;exit():void;sitHere():void;manual(key:string,on:boolean):void;setAvatar(id:string):void;dispose():void}
+export interface VillageStage{setViewFocus(focus:'avatar'|'altar'):void;resetView():void;templeAction(action:'bow'|'meditate'|'stop'):void;go(id:RoomId):void;visitLandmark(id:'pond'|'wish-stone'):void;tossCoin():void;pause():void;resume():void;setActive(on:boolean):void;canEnter(id:RoomId):boolean;enter(id:RoomId):void;sit(id:string):void;autoSeat():void;stand():void;exit():void;sitHere():void;manual(key:string,on:boolean):void;setAvatar(id:string):void;dispose():void}
 export interface VillageEvents{frame(value:VillageFrame):void;labels(value:LabelPoint[]):void;loading(done:number,total:number):void;ready():void;error():void}
 export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avatarId='haneul',opts:{pilotVillage?:boolean}={}):VillageStage{
- const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.95;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+ const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:opts.pilotVillage?'high-performance':'low-power'});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,opts.pilotVillage?2:1.5));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=opts.pilotVillage?1.12:.95;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
  const scene=new T.Scene();scene.background=new T.Color('#829aa0');scene.fog=new T.Fog('#829aa0',opts.pilotVillage?160:65,opts.pilotVillage?400:145);const camera=new T.PerspectiveCamera(opts.pilotVillage?54:48,1,.1,opts.pilotVillage?550:200);
  scene.add(new T.HemisphereLight('#e8e5d5','#3f5143',1.65));const sun=new T.DirectionalLight('#ffdfad',2.5);sun.position.set(-32,55,25);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-65,right:65,top:65,bottom:-65,near:1,far:150});sun.shadow.normalBias=.06;scene.add(sun,sun.target);
  // Preview only: enlarge the world *around* the existing-size characters.
@@ -29,8 +29,8 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
  const villageHeightScale=opts.pilotVillage?1.18:1;
  // Expand the footprint, not the height of pews, doors and furniture.
  const worldRoot=new T.Group();worldRoot.scale.set(villageScale,villageHeightScale,villageScale);scene.add(worldRoot);
- if(opts.pilotVillage){Object.assign(sun.shadow.camera,{left:-180,right:180,top:180,bottom:-180,far:350});sun.shadow.camera.updateProjectionMatrix();}
- const pmrem=new T.PMREMGenerator(renderer),envScene=new RoomEnvironment(),env=pmrem.fromScene(envScene,.04);scene.environment=env.texture;scene.environmentIntensity=.32;envScene.dispose();pmrem.dispose();
+ if(opts.pilotVillage){Object.assign(sun.shadow.camera,{left:-125,right:125,top:125,bottom:-125,far:350});sun.shadow.camera.updateProjectionMatrix();}
+ const pmrem=new T.PMREMGenerator(renderer),envScene=new RoomEnvironment(),env=pmrem.fromScene(envScene,.04);scene.environment=env.texture;scene.environmentIntensity=opts.pilotVillage?.58:.32;envScene.dispose();pmrem.dispose();
  const resources=new Set<T.BufferGeometry>(),materials=new Set<T.Material>(),textures=new Set<T.Texture>(),roots:T.Object3D[]=[];
  const material=(color:string,roughness=.9)=>{const m=new T.MeshStandardMaterial({color,roughness});materials.add(m);return m};
  const add=(geometry:T.BufferGeometry,mat:T.Material,parent:T.Object3D=worldRoot)=>{resources.add(geometry);const mesh=new T.Mesh(geometry,mat);parent.add(mesh);mesh.receiveShadow=true;return mesh};
@@ -161,6 +161,10 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
  }
  Promise.all([...buildingPromises,treePromise,lampPromise,gatePromise,setAvatar(avatarId,true)]).then(()=>{if(!dead){ready=true;events.ready()}}).catch(()=>{if(!dead)events.error()});
  let position:Point={...START},route:Point[]=[],index=0,moving=false,destination:RoomId|null=null,frame=0,last=performance.now(),lastReport=0,yaw=0,tilt=.42,zoom=7.3,dragging=false,didDrag=false,downX=0,downY=0,lastX=0,lastY=0;
+ // Separate interactive camera orbit from avatar heading, so mouse drags cannot change walking controls.
+ let orbitYaw=0,orbitTilt=.38,viewFocus:'avatar'|'altar'='avatar';
+ const setViewFocus=(focus:'avatar'|'altar')=>{viewFocus=focus;orbitYaw=0;orbitTilt=.38};
+ const resetView=()=>{viewFocus='avatar';orbitYaw=0;orbitTilt=.38;zoom=7.3};
  let landmark:'pond'|'wish-stone'|null=null,landmarkTarget:'pond'|'wish-stone'|null=null,coinCount=0;
  let templeActivity:VillageFrame['templeActivity']=null,templeActivityTime=0;
  const keys=new Set<string>();
@@ -261,14 +265,28 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   if(!hovered){plane.constant=-floorHeight(position);if(!raycaster.ray.intersectPlane(plane,hit))return;const point={x:hit.x,z:hit.z};if(Math.abs(floorHeight(point)-hit.y)>.3||picked&&picked.distance<camera.position.distanceTo(hit)-.2)return;hovered=cursorSeat(point)}
   if(hovered){cursorRing.position.set(hovered.point.x,hovered.number?hovered.hipHeight-.13:floorHeight(hovered.point)+.035,hovered.point.z);cursorRing.visible=true;canvas.style.cursor='pointer'}else canvas.style.cursor='grab';
  }
- const pointerMove=(e:PointerEvent)=>{if(dragging&&Math.hypot(e.clientX-downX,e.clientY-downY)>5){didDrag=true;cursorRing.visible=false;hovered=null;const orbit=dragOrbit({yaw,tilt,zoom},e.clientX-lastX,e.clientY-lastY);yaw=orbit.yaw;tilt=orbit.tilt;lastX=e.clientX;lastY=e.clientY}else canvas.style.cursor='default'};
+ const pointerMove=(e:PointerEvent)=>{if(dragging){
+    const dx=e.clientX-lastX,dy=e.clientY-lastY;
+    if(Math.hypot(e.clientX-downX,e.clientY-downY)>5)didDrag=true;
+    if(didDrag){
+      cursorRing.visible=false;hovered=null;
+      if(opts.pilotVillage){
+        orbitYaw-=dx*.009;
+        orbitTilt=T.MathUtils.clamp(orbitTilt+dy*.006,-.18,1.05);
+      }else{
+        const orbit=dragOrbit({yaw,tilt,zoom},dx,dy);yaw=orbit.yaw;tilt=orbit.tilt;
+      }
+      canvas.style.cursor='grabbing';
+    }
+    lastX=e.clientX;lastY=e.clientY;
+  }else canvas.style.cursor='grab'};
  const up=(e:PointerEvent)=>{dragging=false;if(!ready||!active||didDrag)return;
   // 바닥 클릭으로 이동 좌표를 지정하지 않는다. 건물 선택만 허용.
   const b=canvas.getBoundingClientRect();raycaster.setFromCamera(new T.Vector2((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1),camera);
   const picked=raycaster.intersectObjects(buildingRoots,true)[0];
   if(picked?.object.userData.room&&!roomAt(position))go(picked.object.userData.room);
  };
- const cancelPointer=()=>{dragging=false;hovered=null;cursorRing.visible=false;canvas.style.cursor='grab'};const wheel=(e:WheelEvent)=>{if(e.ctrlKey||!active)return;e.preventDefault();zoom=T.MathUtils.clamp(zoom+e.deltaY*.008,3.5,12)};
+ const cancelPointer=()=>{dragging=false;hovered=null;cursorRing.visible=false;canvas.style.cursor='grab'};const wheel=(e:WheelEvent)=>{if(e.ctrlKey||!active)return;e.preventDefault();zoom=T.MathUtils.clamp(zoom+e.deltaY*.008,opts.pilotVillage?3.5:3.5,opts.pilotVillage?14:12)};
  const keyName=(key:string)=>({w:'forward',ArrowUp:'forward',s:'back',ArrowDown:'back',a:'left',ArrowLeft:'left',d:'right',ArrowRight:'right'} as Record<string,string>)[key.length===1?key.toLowerCase():key];
  const keydown=(e:KeyboardEvent)=>{if(!active||!ready||e.metaKey||e.ctrlKey||e.altKey||(e.target as HTMLElement)?.closest('input,textarea,select,[contenteditable="true"]'))return;const key=keyName(e.key);if(key){e.preventDefault();if(posture!=='standing'){stand();return}keys.add(key);moving=false;route=[];index=0;destination=null;targetSeat=null;turning=false;pending=null}else if(e.key==='Escape')pause()};const keyup=(e:KeyboardEvent)=>{const key=keyName(e.key);if(key)keys.delete(key)};
  const blur=()=>pause(),visibility=()=>{if(document.hidden)pause()},lost=(e:Event)=>{e.preventDefault();pause();events.error()};
@@ -351,7 +369,7 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
       building.front.visible=!cameraInside;
     }
   }
-  const lookY=groundY+(chosenSeat?(chosenSeat.floor?.65:1.25):1.45),offset=orbitOffset({yaw,tilt,zoom:opts.pilotVillage&&!r?zoom*3.1:zoom},!!r,!!chosenSeat);
+  const lookY=groundY+(chosenSeat?(chosenSeat.floor?.65:1.25):1.45),offset=orbitOffset({yaw:opts.pilotVillage?orbitYaw:yaw,tilt:opts.pilotVillage?orbitTilt:tilt,zoom:opts.pilotVillage&&!r?zoom*3.1:zoom},!!r,!!chosenSeat);
   const desired=new T.Vector3(position.x*villageScale+offset.x,Math.max(groundY+.28,lookY+offset.y),position.z*villageScale+offset.z),look=new T.Vector3(position.x*villageScale,lookY,position.z*villageScale);
   // V2 시범: 착석 때 카메라를 건물 내부의 높은 근거리 시점으로 옮겨
   // 벽 밖에서 실내를 보는 기존 카메라 문제를 완화한다.
@@ -367,11 +385,19 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
         person.position.z-offsetX*sin+offsetZ*c);
       look.set(person.position.x,groundY+.65,person.position.z);
     }else{
-      const offsetX=3.7,offsetZ=6.2;
-      desired.set(position.x*villageScale+offsetX*c+offsetZ*sin,groundY+3.15,
-        position.z*villageScale-offsetX*sin+offsetZ*c);
-      look.set(position.x*villageScale,groundY+(chosenSeat.floor?.48:.66),
-        position.z*villageScale);
+      // Full 360-degree orbit, freely controlled by pointer drag and mouse wheel.
+      // The old fixed offset replaced yaw/tilt on EVERY frame, so dragging appeared broken.
+      const altar=viewFocus==='altar'&&inside==='temple';
+      const focusPoint=altar?toWorld('temple',{x:0,z:-5.2}):position;
+      const focusY=altar?floorHeight(focusPoint)*villageHeightScale+2.20:groundY+(chosenSeat.floor?.48:.66);
+      const azimuth=building.yaw+.54+orbitYaw;
+      const radius=T.MathUtils.clamp(zoom*1.08,3.8,15);
+      const lateral=Math.cos(orbitTilt)*radius;
+      const centerX=focusPoint.x*villageScale,centerZ=focusPoint.z*villageScale;
+      desired.set(centerX+Math.sin(azimuth)*lateral,
+        focusY+Math.sin(orbitTilt)*radius+1.0,
+        centerZ+Math.cos(azimuth)*lateral);
+      look.set(centerX,focusY,centerZ);
     }
   }
   // Change FOV together with the ritual camera; restore the normal view afterwards.
@@ -386,5 +412,5 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   for(const marker of seatMarkers)marker.visible=false;
   const rect=canvas.getBoundingClientRect();events.labels([...PLACES.map(p=>{const v=new T.Vector3(p.position.x*villageScale,p.labelHeight*villageHeightScale,p.position.z*villageScale).project(camera);return {id:p.id,x:(v.x*.5+.5)*rect.width,y:(-.5*v.y+.5)*rect.height,visible:!inside&&v.z>-1&&v.z<1&&v.x>-1.3&&v.x<1.3&&v.y>-1.3&&v.y<1.3}}),...SEATS.map(s=>{const v=new T.Vector3(s.point.x*villageScale,(s.hipHeight+.25)*villageHeightScale,s.point.z*villageScale).project(camera);return {id:s.room,seat:s.id,x:(v.x*.5+.5)*rect.width,y:(-.5*v.y+.5)*rect.height,visible:s.room===inside&&posture==='standing'&&v.z>-1&&v.z<1&&Math.abs(v.x)<1&&Math.abs(v.y)<.9}})]);
   if(now-lastReport>150){report();lastReport=now}renderer.render(scene,camera)}frame=requestAnimationFrame(draw)}frame=requestAnimationFrame(draw);
- return {templeAction,go,visitLandmark,tossCoin,enter,sit,autoSeat,stand,exit,sitHere,pause,resume(){if(ready&&active&&route.length&&index<route.length){moving=true;report()}},setActive(on){active=on;if(!on)pause();else resize()},canEnter,manual(key,on){if(on&&ready&&active){if(posture!=='standing'){stand();return}targetSeat=null;turning=false;keys.add(key);moving=false;destination=null;route=[];index=0}else keys.delete(key)},setAvatar(id){void setAvatar(id)},dispose(){dead=true;avatarGeneration++;avatarAbort.abort();cancelAnimationFrame(frame);observer.disconnect();canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',cancelPointer);canvas.removeEventListener('pointerleave',cancelPointer);canvas.removeEventListener('wheel',wheel);canvas.removeEventListener('webglcontextlost',lost);window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',blur);document.removeEventListener('visibilitychange',visibility);mixer?.stopAllAction();if(avatar)mixer?.uncacheRoot(avatar);gardenCharacter?.dispose();residents?.dispose();disposeLandscape?.();scene.traverse(o=>{const m=o as T.Mesh;if(m.isMesh){resources.add(m.geometry);for(const mat of Array.isArray(m.material)?m.material:[m.material]){materials.add(mat);for(const v of Object.values(mat))if(v instanceof T.Texture)textures.add(v)}}});for(const g of resources)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();env.dispose();renderer.dispose()}};
+ return {setViewFocus,resetView,templeAction,go,visitLandmark,tossCoin,enter,sit,autoSeat,stand,exit,sitHere,pause,resume(){if(ready&&active&&route.length&&index<route.length){moving=true;report()}},setActive(on){active=on;if(!on)pause();else resize()},canEnter,manual(key,on){if(on&&ready&&active){if(posture!=='standing'){stand();return}targetSeat=null;turning=false;keys.add(key);moving=false;destination=null;route=[];index=0}else keys.delete(key)},setAvatar(id){void setAvatar(id)},dispose(){dead=true;avatarGeneration++;avatarAbort.abort();cancelAnimationFrame(frame);observer.disconnect();canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',cancelPointer);canvas.removeEventListener('pointerleave',cancelPointer);canvas.removeEventListener('wheel',wheel);canvas.removeEventListener('webglcontextlost',lost);window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',blur);document.removeEventListener('visibilitychange',visibility);mixer?.stopAllAction();if(avatar)mixer?.uncacheRoot(avatar);gardenCharacter?.dispose();residents?.dispose();disposeLandscape?.();scene.traverse(o=>{const m=o as T.Mesh;if(m.isMesh){resources.add(m.geometry);for(const mat of Array.isArray(m.material)?m.material:[m.material]){materials.add(mat);for(const v of Object.values(mat))if(v instanceof T.Texture)textures.add(v)}}});for(const g of resources)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();env.dispose();renderer.dispose()}};
 }
