@@ -6,11 +6,14 @@
 import * as THREE from "three";
 import { AVATARS, avatarOf, type AvatarId } from "../space-avatars";
 import { Chibi } from "./walk-chibi";
+import type { LookColors } from "./walk-flow";
 
-let cached: Partial<Record<AvatarId, string>> | null = null;
+const cached = new Map<string, Partial<Record<AvatarId, string>>>();
 
-export function renderWalkPortraits(): Partial<Record<AvatarId, string>> {
-  if (cached) return cached;
+export function renderWalkPortraits(appearance: LookColors = { hair: null, top: null }): Partial<Record<AvatarId, string>> {
+  const key = JSON.stringify([appearance.age ?? null, appearance.style ?? "default", appearance.hair ?? null, appearance.top ?? null]);
+  const previous = cached.get(key);
+  if (previous) return previous;
   const output: Partial<Record<AvatarId, string>> = {};
   let renderer: THREE.WebGLRenderer | null = null;
   try {
@@ -34,7 +37,7 @@ export function renderWalkPortraits(): Partial<Record<AvatarId, string>> {
       const key = new THREE.DirectionalLight(0xffffff, 2.4);
       key.position.set(2, 4, 5);
       scene.add(key);
-      const chibi = new Chibi(a.id, def);
+      const chibi = new Chibi(a.id, def, appearance);
       scene.add(chibi.root);
       chibi.update(0);
       renderer.render(scene, camera);
@@ -48,6 +51,6 @@ export function renderWalkPortraits(): Partial<Record<AvatarId, string>> {
     renderer?.dispose();
     renderer?.forceContextLoss();
   }
-  if (Object.keys(output).length) cached = output;
+  if (Object.keys(output).length) cached.set(key, output);
   return output;
 }
