@@ -80,8 +80,34 @@ export function makeSurfaceMaterial(color:number,surface:Surface,roughness?:numb
   map.minFilter=T.LinearMipmapLinearFilter;
   map.magFilter=T.LinearFilter;
   material.map=map;
-  material.bumpMap=map;
-  material.bumpScale=surface==="stone"?.045:surface==="roof"?.038:surface==="wood"?.026:surface==="gold"?.008:.013;
+  // Tangent-space normal map, generated from the height field. Unlike a
+  // color-only texture it gives stone joints, timber grain and roof tiles
+  // actual micro-lighting from different viewing angles.
+  const normalCanvas=document.createElement("canvas");
+  normalCanvas.width=normalCanvas.height=size;
+  const nctx=normalCanvas.getContext("2d");
+  if(nctx){
+    const normal=nctx.createImageData(size,size);
+    const nd=normal.data;
+    const sample=(x:number,y:number)=>data[((y+size)%size*size+(x+size)%size)*4+1]/255;
+    const strength=surface==="stone"?.8:surface==="roof"?1.0:surface==="wood"?.55:surface==="gold"?.16:.5;
+    for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+      const dx=(sample(x+1,y)-sample(x-1,y))*strength;
+      const dy=(sample(x,y+1)-sample(x,y-1))*strength;
+      const inv=1/Math.hypot(dx,dy,1),i=(y*size+x)*4;
+      nd[i]=clamp(128-dx*inv*127);
+      nd[i+1]=clamp(128-dy*inv*127);
+      nd[i+2]=clamp(128+inv*127);
+      nd[i+3]=255;
+    }
+    nctx.putImageData(normal,0,0);
+    const normalTexture=new T.CanvasTexture(normalCanvas);
+    normalTexture.wrapS=normalTexture.wrapT=T.RepeatWrapping;
+    normalTexture.repeat.copy(map.repeat);
+    normalTexture.anisotropy=8;
+    material.normalMap=normalTexture;
+    material.normalScale.set(.75,.75);
+  }
   material.needsUpdate=true;
   return material;
 }
