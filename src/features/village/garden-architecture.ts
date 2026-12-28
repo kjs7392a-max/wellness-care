@@ -7,6 +7,7 @@
 import * as T from "three";
 import { SEATS, type RoomId } from "./navigation";
 import { addFourSpaceDetails } from "./garden-architecture-details";
+import { makeSurfaceMaterial } from "./garden-pbr-materials";
 
 export interface GardenBuilding {
   root: T.Group;
@@ -26,7 +27,12 @@ export function buildGardenInterior(id: RoomId): GardenBuilding {
     meditation:{wall:0xdee7da,accent:0x718771,roof:0x839d89,floor:0xc1bba7}
   }[id];
   const mat = (color:number,roughness=.85)=>new T.MeshStandardMaterial({color,roughness,side:T.DoubleSide});
-  const wallMat=mat(palette.wall),wood=mat(palette.accent),ground=mat(palette.floor),roofMat=mat(palette.roof),trim=mat(0xe9e0ce),metal=mat(0xbd9c59,.37);
+  const wallMat=makeSurfaceMaterial(palette.wall,id==="temple"?"paint":"stone");
+  const wood=makeSurfaceMaterial(palette.accent,"wood");
+  const ground=makeSurfaceMaterial(palette.floor,id==="cathedral"?"marble":id==="meditation"?"floor":"wood");
+  const roofMat=makeSurfaceMaterial(palette.roof,"roof");
+  const trim=makeSurfaceMaterial(0xe9e0ce,"marble");
+  const metal=makeSurfaceMaterial(0xbd9c59,"gold",.37);
   const glass=new T.MeshPhysicalMaterial({color:0xc6e4e9,transparent:true,opacity:.50,roughness:.15,side:T.DoubleSide,depthWrite:false});
   const stained=[mat(0xb55d69,.2),mat(0x4f83a2,.2),mat(0xe4b45f,.2)];
   const box=(w:number,h:number,d:number,m:T.Material,x:number,y:number,z:number,parent:T.Object3D=root)=>{
@@ -98,7 +104,7 @@ export function buildGardenInterior(id: RoomId): GardenBuilding {
 
   // V3 EXTERIOR: different building silhouettes, not four flat boxes.
   // All added roof/facade parts follow the scene's preview-only scaling.
-  const ridgeMat=mat(0x514c45),tileMat=mat(0x535c66),goldMat=mat(0xb39a61,.42);
+  const ridgeMat=makeSurfaceMaterial(0x514c45,"roof"),tileMat=makeSurfaceMaterial(0x535c66,"roof"),goldMat=makeSurfaceMaterial(0xb39a61,"gold",.42);
   function gableRoof(span:number,depth:number,rise:number,y:number){
     const angle=Math.atan2(rise,span/2);
     const length=Math.hypot(span/2,rise)+.55;

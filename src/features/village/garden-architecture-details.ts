@@ -6,16 +6,17 @@
  */
 import * as T from "three";
 import type { RoomId } from "./navigation";
+import {makeSurfaceMaterial,type Surface} from "./garden-pbr-materials";
 import { createGardenBuddha } from "./garden-buddha";
 
 export function addFourSpaceDetails(id: RoomId, root: T.Group, roof: T.Group, front: T.Group, floor: number, width: number, depth: number, height: number) {
   const meshes: T.Mesh[] = [];
   const mats: T.Material[] = [];
-  const soft=(c:number,roughness=.81)=>{const m=new T.MeshStandardMaterial({color:c,roughness,side:T.DoubleSide});mats.push(m);return m};
+  const soft=(c:number,roughness=.81,surface:Surface="stone")=>{const m=makeSurfaceMaterial(c,surface,roughness);mats.push(m);return m};
   const clear=(color:number,opacity=.64)=>{const m=new T.MeshPhysicalMaterial({color,transparent:true,opacity,depthWrite:false,roughness:.22,side:T.DoubleSide});mats.push(m);return m};
-  const oak=soft(0x866b4b),lightOak=soft(0xb69b72),dark=soft(0x584735),bronze=soft(0xb6985a,.42),
-    cream=soft(0xf1e7d1),stone=soft(0xd0c6b7),warmStone=soft(0xa9a69e),terra=soft(0xb67d67),
-    leaf=soft(0x64846a),brass=soft(0xd6b77b,.35),ivory=soft(0xf6eee0),tile=soft(0x8f9c99),
+  const oak=soft(0x866b4b,.74,"wood"),lightOak=soft(0xb69b72,.75,"wood"),dark=soft(0x584735,.8,"wood"),bronze=soft(0xb6985a,.42,"gold"),
+    cream=soft(0xf1e7d1,.84,"plaster"),stone=soft(0xd0c6b7,.8,"stone"),warmStone=soft(0xa9a69e,.85,"stone"),terra=soft(0xb67d67,.75,"floor"),
+    leaf=soft(0x64846a,.8,"paint"),brass=soft(0xd6b77b,.35,"gold"),ivory=soft(0xf6eee0,.54,"marble"),tile=soft(0x8f9c99,.68,"tile"),
     blue=clear(0x4c83aa,.74),red=clear(0xb95369,.68),amber=clear(0xe3af64,.72);
   const b=(w:number,h:number,d:number,m:T.Material,x:number,y:number,z:number,parent:T.Object3D=root)=>{
     const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);
@@ -144,7 +145,7 @@ export function addFourSpaceDetails(id: RoomId, root: T.Group, roof: T.Group, fr
     }
   }else if(id==='temple'){
     // Buddhist hall: lotus dais, stylized seated Buddha, canopy and colorful painted beams.
-    const gold=soft(0xc7ab64,.38),ochre=soft(0xb7874e),jade=soft(0x547a75),scarlet=soft(0xb95d52);
+    const gold=soft(0xc7ab64,.38,"gold"),ochre=soft(0xb7874e,.74,"paint"),jade=soft(0x547a75,.68,"paint"),scarlet=soft(0xb95d52,.67,"paint");
     for(const z of [-4.5,-1.6,1.3,4.2]){
       b(width-.8,.12,.17,z===-1.6?scarlet:jade,0,floor+height-.65,z);
       for(const x of [-4.8,-2.4,0,2.4,4.8]){
@@ -172,7 +173,7 @@ export function addFourSpaceDetails(id: RoomId, root: T.Group, roof: T.Group, fr
     b(1.55,.025,depth-3,ochre,0,floor+.035,0);
   }else{
     // Meditation room: natural wood, translucent screens, plant wall, skylight and water.
-    const moss=soft(0x75876d),slate=soft(0x879d95),sand=soft(0xdfcfb2);
+    const moss=soft(0x75876d,.85,"paint"),slate=soft(0x879d95,.86,"stone"),sand=soft(0xdfcfb2,.83,"floor");
     const central=tor(1.6,.12,bronze,0,floor+.038,-.35);central.rotation.x=-Math.PI/2;
     const matDisc=c(1.3,1.3,.055,sand,0,floor+.055,-.35,32);
     matDisc.castShadow=false;

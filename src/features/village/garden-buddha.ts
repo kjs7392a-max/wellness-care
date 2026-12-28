@@ -5,20 +5,21 @@
  * Local model units; parent building will receive the V2 world transform.
  */
 import * as T from "three";
+import {makeSurfaceMaterial} from "./garden-pbr-materials";
 
 export function createGardenBuddha(parent:T.Object3D, floor:number, z:number) {
  const statue=new T.Group();statue.position.set(0,floor,z);parent.add(statue);
- const gold=new T.MeshStandardMaterial({color:0xc4a152,metalness:.66,roughness:.29});
- const bright=new T.MeshStandardMaterial({color:0xe1c47c,metalness:.52,roughness:.30});
- const robe=new T.MeshStandardMaterial({color:0xb58e4c,metalness:.33,roughness:.54});
- const dark=new T.MeshStandardMaterial({color:0x79623d,metalness:.48,roughness:.4});
- const lotus=new T.MeshStandardMaterial({color:0xd9b875,metalness:.48,roughness:.36,side:T.DoubleSide});
- const shadow=new T.MeshStandardMaterial({color:0x494039,roughness:.8});
+ const gold=makeSurfaceMaterial(0xc4a152,"gold",.29);
+ const bright=makeSurfaceMaterial(0xe1c47c,"gold",.30);
+ const robe=makeSurfaceMaterial(0xb58e4c,"gold",.54);
+ const dark=makeSurfaceMaterial(0x79623d,"gold",.42);
+ const lotus=makeSurfaceMaterial(0xd9b875,"gold",.36);
+ const shadow=makeSurfaceMaterial(0x494039,"stone",.80);
  const make=(g:T.BufferGeometry,m:T.Material,x:number,y:number,z0:number,holder:T.Object3D=statue)=>{
    const a=new T.Mesh(g,m);a.position.set(x,y,z0);a.castShadow=true;a.receiveShadow=true;holder.add(a);return a;
  };
  const ell=(x:number,y:number,z0:number,sx:number,sy:number,sz:number,m:T.Material=gold)=>{
-   const a=make(new T.SphereGeometry(1,20,14),m,x,y,z0);a.scale.set(sx,sy,sz);return a;
+   const a=make(new T.SphereGeometry(1,32,24),m,x,y,z0);a.scale.set(sx,sy,sz);return a;
  };
  const cylinder=(top:number,bottom:number,h:number,m:T.Material,x:number,y:number,z0:number,n=24)=>{
    return make(new T.CylinderGeometry(top,bottom,h,n),m,x,y,z0);
@@ -77,7 +78,7 @@ export function createGardenBuddha(parent:T.Object3D, floor:number, z:number) {
    }
  }
  // A clear golden halo behind the statue. The default torus faces +Z.
- const halo=make(new T.TorusGeometry(1.26,.082,10,72),bright,0,2.19,-.73);
+ const halo=make(new T.TorusGeometry(1.26,.082,12,96),bright,0,2.19,-.73);
  const inner=make(new T.TorusGeometry(1.08,.028,7,64),gold,0,2.19,-.72);
  for(let i=0;i<24;i++){
    const a=i*Math.PI/12;
