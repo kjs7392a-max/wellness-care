@@ -4,6 +4,8 @@ import * as T from "three";
 import {GLTFLoader} from "three/examples/jsm/loaders/GLTFLoader.js";
 import {OrbitControls} from "three/examples/jsm/controls/OrbitControls.js";
 import {createGardenV3Residents} from "./garden-v3-residents";
+import {Chibi} from "@/features/wellness/walk/walk-chibi";
+import {avatarOf} from "@/features/wellness/space-avatars";
 
 export type GardenRoom="temple"|"church"|"cathedral"|"meditation";
 const EXPAND=1.6;
@@ -138,11 +140,11 @@ function prepareVillage(canvas:HTMLCanvasElement,enter:(id:GardenRoom)=>void,onR
 
  // Character arrives at the garden before choosing a building.
  const player=new T.Group();player.position.copy(START);scene.add(player);
- const body=mesh(new T.CapsuleGeometry(.27,.50,5,10),mat(0x7b9e91),0,1.0,0,player);
- body.castShadow=true;
- const face=mesh(new T.SphereGeometry(.38,22,15),mat(0xebc9aa),0,1.85,0,player);
- face.castShadow=true;
- mesh(new T.SphereGeometry(.405,22,12,0,Math.PI*2,0,Math.PI*.48),mat(0x423a37),0,1.96,0,player).castShadow=true;
+ // Use the same recognizable Chibi character as in the original V2.
+ const playerDef=avatarOf("haneul");
+ const playerChibi=playerDef?new Chibi(playerDef.id,playerDef):null;
+ if(playerChibi){playerChibi.root.scale.setScalar(1.22);player.add(playerChibi.root)}
+
  const residents=createGardenV3Residents(scene,EXPAND);
  const loader=new GLTFLoader();
  let dead=false,frames=0,readyCount=0,travel:{id:GardenRoom;points:T.Vector3[];index:number}|null=null;
@@ -213,8 +215,10 @@ function prepareVillage(canvas:HTMLCanvasElement,enter:(id:GardenRoom)=>void,onR
        delta.normalize();player.position.addScaledVector(delta,step);
        player.rotation.y=Math.atan2(delta.x,delta.z);
      }
-     body.position.y=1.0+Math.abs(Math.sin(performance.now()*.013))*.065;
+     if(playerChibi){playerChibi.pose.walking=true;playerChibi.pose.seated=false;}
+
    }
+   if(playerChibi){if(!travel)playerChibi.pose.walking=false;playerChibi.update(dt)}
    if(follow){
      const target=new T.Vector3(player.position.x,1.65,player.position.z);
      controls.target.lerp(target,Math.min(1,dt*2.8));
@@ -233,7 +237,7 @@ function prepareVillage(canvas:HTMLCanvasElement,enter:(id:GardenRoom)=>void,onR
      dead=true;cancelAnimationFrame(frames);observer.disconnect();
      canvas.removeEventListener("pointerdown",pointerDown);
      canvas.removeEventListener("pointerup",pointerUp);
-     controls.dispose();residents.dispose();
+     controls.dispose();residents.dispose();playerChibi?.dispose();
      for(const object of owned){
        object.traverse(o=>{if(o instanceof T.Mesh){
          o.geometry.dispose();
