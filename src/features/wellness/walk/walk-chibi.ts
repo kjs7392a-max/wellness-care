@@ -44,7 +44,7 @@ const OUTLINE = new THREE.MeshBasicMaterial({ color: 0x6a4e40, side: THREE.BackS
  */
 const FACE_W = 640, FACE_H = 400;
 const FACE_PHI = 2.0, FACE_THETA0 = 0.95, FACE_THETA = 1.25;
-function faceCanvas(o: { closed: boolean; open: boolean; female: boolean; brow: string; age?: WalkAge }): HTMLCanvasElement {
+function faceCanvas(o: { closed: boolean; open: boolean; female: boolean; brow: string; age?: WalkAge; identity?: AvatarId }): HTMLCanvasElement {
   const c = document.createElement("canvas"); c.width = FACE_W; c.height = FACE_H;
   const g = c.getContext("2d")!;
   // 볼터치(부드러운 번짐)
@@ -53,10 +53,11 @@ function faceCanvas(o: { closed: boolean; open: boolean; female: boolean; brow: 
     r.addColorStop(0, "rgba(255,132,132,0.45)"); r.addColorStop(1, "rgba(255,132,132,0)");
     g.fillStyle = r; g.beginPath(); g.ellipse(x, 308, 48, 36, 0, 0, Math.PI * 2); g.fill();
   }
-  // 눈썹 — 둥근 붓 자국
-  g.strokeStyle = o.brow; g.globalAlpha = 0.78; g.lineCap = "round"; g.lineWidth = 8;
+  // 얼굴별 눈썹 방향과 간격을 조금씩 다르게 — 동일한 얼굴 복제 느낌을 줄인다.
+  const browTilt = o.identity === "bada" ? -10 : o.identity === "noeul" ? 5 : o.identity === "haneul" ? -5 : 0;
+  g.strokeStyle = o.brow; g.globalAlpha = 0.78; g.lineCap = "round"; g.lineWidth = o.age && o.age >= 50 ? 7 : 8;
   for (const x of [192, 448]) {
-    g.beginPath(); g.moveTo(x - 26, 150); g.quadraticCurveTo(x, 135, x + 26, 147); g.stroke();
+    g.beginPath(); g.moveTo(x - 26, 150 + browTilt); g.quadraticCurveTo(x, 134 + browTilt / 2, x + 26, 147 - browTilt); g.stroke();
   }
   g.globalAlpha = 1;
   // 코 — 아주 옅은 점
@@ -64,7 +65,7 @@ function faceCanvas(o: { closed: boolean; open: boolean; female: boolean; brow: 
   // 연령 표현: 표정과 얼굴 비율을 유지한 채 눈가·이마의 선만 단계적으로 추가.
   const maturity = Math.max(0, Math.floor(((o.age ?? 20) - 20) / 10));
   if (maturity >= 2) {
-    g.strokeStyle = "rgba(115,75,65,0.18)"; g.lineWidth = maturity >= 4 ? 4 : 2;
+    g.strokeStyle = `rgba(115,75,65,${maturity >= 4 ? 0.33 : 0.22})`; g.lineWidth = maturity >= 4 ? 3 : 2;
     for (const x of [122, 518]) {
       for (let j=0;j<Math.min(3,maturity-1);j++) {
         const dir = x < 320 ? -1 : 1;
@@ -92,6 +93,17 @@ function faceCanvas(o: { closed: boolean; open: boolean; female: boolean; brow: 
     if (o.female) {
       g.lineWidth = 5; g.beginPath();
       g.moveTo(x + outer * 37, y - 26); g.quadraticCurveTo(x + outer * 49, y - 34, x + outer * 53, y - 43); g.stroke();
+    }
+  }
+  // 50~60대의 눈 아래 미세한 주름·피부결(표정은 유지).
+  if (maturity >= 3) {
+    g.strokeStyle = `rgba(137,91,76,${maturity === 4 ? 0.28 : 0.15})`;
+    g.lineWidth = 2.4;
+    for (const x of [192, 448]) {
+      g.beginPath(); g.moveTo(x - 30, 305); g.quadraticCurveTo(x, 313, x + 30, 305); g.stroke();
+    }
+    if (maturity >= 4) {
+      g.beginPath(); g.moveTo(246, 145); g.quadraticCurveTo(320, 140, 394, 145); g.stroke();
     }
   }
   // 입
@@ -195,7 +207,7 @@ export class Chibi {
     // 얼굴 그림 조각(머리보다 아주 조금 바깥) — 눈·눈썹·코·볼·입
     const brow = "#" + new THREE.Color(over.hair ?? def.hair).lerp(new THREE.Color(def.skin), 0.15).getHexString();
     this.faceTex = [false, true].flatMap((open) => [false, true].map((closed) => {
-      const t = new THREE.CanvasTexture(faceCanvas({ closed, open, female: def.gender === "f", brow, age: over.age }));
+      const t = new THREE.CanvasTexture(faceCanvas({ closed, open, female: def.gender === "f", brow, age: over.age, identity: def.id }));
       t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
     })); // [뜸·다묾, 감음·다묾, 뜸·벌림, 감음·벌림]
     this.faceMat = new THREE.MeshToonMaterial({ map: this.faceTex[0], transparent: true, gradientMap: softGradient(), polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false });
@@ -232,6 +244,17 @@ export class Chibi {
       b.position.copy(hc).add(new THREE.Vector3(x + part, yy, Math.sqrt(Math.max(0, (HR * 1.02) ** 2 - x * x - yy * yy)) - 0.025));
       b.rotation.set(0.62, x * 1.6, -x * 1.5 - (style === "sidePart" ? 0.2 : 0));
       this.head.add(b);
+    }
+    // 결을 살린 옆가르마·스포츠형의 앞머리: 단순한 세 갈래 모양을 보완.
+    if (style === "sidePart" || style === "crop") {
+      const fine = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.10 });
+      this.mats.push(fine);
+      for (let i = 0; i < 4; i++) {
+        const strand = mesh(g(new THREE.CapsuleGeometry(0.006, 0.065 + i * 0.008, 3, 6)), fine);
+        strand.position.copy(hc).add(new THREE.Vector3(-0.12 + i * 0.07, 0.235 - i * 0.014, 0.13));
+        strand.rotation.z = style === "sidePart" ? -0.45 : 0.22;
+        this.head.add(strand);
+      }
     }
     if (long) {
       const back = mesh(g(new THREE.CapsuleGeometry(0.19, 0.22, 6, 14)), hair, true, 1.03);
