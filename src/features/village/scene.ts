@@ -380,17 +380,8 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   // 벽 밖에서 실내를 보는 기존 카메라 문제를 완화한다.
   if(opts.pilotVillage&&inside&&chosenSeat){
     const building=placeOf(inside);
-    const c=Math.cos(building.yaw),sin=Math.sin(building.yaw);
-    if(inside==='temple'&&activeBow){
-      // '산사' 스타일 절 동작 감상용 3/4 측면 샷.
-      // 전신/무릎/양손이 확실히 보이도록 인물 앞쪽에서 촬영한다.
-      // Character faces local -Z (seat yaw = building yaw + PI).
-      const offsetX=1.95,offsetZ=-3.10;
-      desired.set(person.position.x+offsetX*c+offsetZ*sin,groundY+2.10,
-        person.position.z-offsetX*sin+offsetZ*c);
-      look.set(person.position.x,groundY+.65,person.position.z);
-    }else{
-      // Full 360-degree orbit, freely controlled by pointer drag and mouse wheel.
+    {
+      // Preserve free 360-degree orbit while the short bow and meditation run.
       // The old fixed offset replaced yaw/tilt on EVERY frame, so dragging appeared broken.
       const altar=viewFocus==='altar'&&inside==='temple';
       const focusPoint=altar?toWorld('temple',{x:0,z:-5.2}):position;
