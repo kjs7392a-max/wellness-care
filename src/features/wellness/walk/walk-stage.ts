@@ -12,6 +12,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { avatarOf, type AvatarId } from "../space-avatars";
 import { Chibi, toon, toonGradient } from "./walk-chibi";
+import { Walk2DCharacter } from "./Walk2DCharacter";
 import { FOREST_PATH, NEAR_DIST, SIDE_OFFSET, WALK_SPEED, distToPolyline, lookKey, treeSpots, type BackgroundId, type LookColors } from "./walk-flow";
 
 export interface ScreenPt { x: number; y: number }
@@ -108,7 +109,7 @@ interface World {
   update(dt: number, t: number): void;
 }
 
-export function createWalkStage(canvas: HTMLCanvasElement, onFrame: (h: WalkHeads) => void, opts: { timeScale?: number } = {}): WalkStage {
+export function createWalkStage(canvas: HTMLCanvasElement, onFrame: (h: WalkHeads) => void, opts: { timeScale?: number; illustrated?: boolean } = {}): WalkStage {
   const timeScale = Math.min(8, Math.max(0.25, opts.timeScale ?? 1)); // 시험용 ?speed= (기본 1)
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(1.75, window.devicePixelRatio || 1));
@@ -613,7 +614,7 @@ export function createWalkStage(canvas: HTMLCanvasElement, onFrame: (h: WalkHead
   // ---- 사람(귀여운 캐릭터) ----
   class Person {
     holder = new THREE.Group();
-    chibi: Chibi;
+    chibi: Chibi | Walk2DCharacter;
     key: string;
     yaw = 0; wantYaw = 0;
     move: { to: THREE.Vector3; done: () => void } | null = null;
@@ -623,7 +624,8 @@ export function createWalkStage(canvas: HTMLCanvasElement, onFrame: (h: WalkHead
     shown = true;
     constructor(public avatar: AvatarId, colors?: LookColors) {
       this.key = lookKey(avatar, colors);
-      this.chibi = new Chibi(avatar, avatarOf(avatar)!, { hair: colors?.hair, top: colors?.top, age: colors?.age, style: colors?.style });
+      this.chibi = opts.illustrated ? new Walk2DCharacter(avatar)
+        : new Chibi(avatar, avatarOf(avatar)!, { hair: colors?.hair, top: colors?.top, age: colors?.age, style: colors?.style });
       this.chibi.speed = WALK_SPEED;
       this.holder.add(this.chibi.root); scene.add(this.holder);
     }
