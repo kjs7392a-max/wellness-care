@@ -289,7 +289,7 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
  function tossCoin(){
   // A nearby visitor can throw even if landmark state lags one render frame.
   const pondCenter=opts.pilotVillage?{x:-6.6,z:11.4}:{x:-12,z:14};
-  if(!ready||!active||!!roomAt(position)||distance(position,pondCenter)>9)return;
+  if(!ready||!active||!!roomAt(position)||(landmark!=='pond'&&distance(position,pondCenter)>9))return;
   if(coinFlight>=0)return;
   landmark='pond';
   coinCount+=1;
