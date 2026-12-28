@@ -10,7 +10,7 @@ import { sx } from "../sx";
 import { RISK_REPLY, riskLevel } from "../risk";
 import { REPLY_UNAVAILABLE, normalizeReply } from "../short-reply";
 import { HISTORY_LIMIT, type Turn } from "../chat-store";
-import { AVATARS, avatarOf, avatarSvgSrc, type AvatarId } from "../space-avatars";
+import { AVATARS, avatarOf, avatarSvgSrc, figureSrc, type AvatarId } from "../space-avatars";
 import { renderWalkPortraits } from "./walk-portraits";
 import {
   BACKGROUNDS, CLOSING_LINE, HAIR_SWATCHES, REVISIT_WALK, SIT_LINE, TOP_SWATCHES, TUTORIAL, nearLine,
@@ -89,6 +89,8 @@ export default function WalkProto({ onExit, embedded = false, initialMe, pilot2D
   const stageRef = useRef<WalkStage | null>(null);
   const coBubble = useRef<HTMLDivElement | null>(null);
   const meBubble = useRef<HTMLDivElement | null>(null);
+  const meArtRef = useRef<HTMLImageElement | null>(null);
+  const counselorArtRef = useRef<HTMLImageElement | null>(null);
 
   const [phase, setPhaseRaw] = useState<WalkPhase>("door");
   const phaseRef = useRef<WalkPhase>("door");
@@ -202,8 +204,28 @@ export default function WalkProto({ onExit, embedded = false, initialMe, pilot2D
       el.style.visibility = "visible";
       el.style.transform = `translate(calc(${p.x.toFixed(1)}px - 50%), calc(${p.y.toFixed(1)}px - 100%))`;
     };
+    const placeFigure = (el: HTMLImageElement | null, ground: WalkHeads["meFoot"], head: WalkHeads["me"]) => {
+      if (!el) return;
+      if (!ground || !head || !Number.isFinite(ground.x) || !Number.isFinite(ground.y)) {
+        el.style.visibility = "hidden";
+        return;
+      }
+      const height = Math.max(55, Math.min(210, (ground.y - head.y) * 1.08));
+      el.style.visibility = "visible";
+      el.style.height = height.toFixed(1) + "px";
+      el.style.width = (height * 100 / 150).toFixed(1) + "px";
+      el.style.left = ground.x.toFixed(1) + "px";
+      el.style.top = ground.y.toFixed(1) + "px";
+    };
     const speed = Number(new URLSearchParams(window.location.search).get("speed")) || 1; // 시험용
-    const stage = createWalkStage(canvas, (h) => { place(coBubble.current, h.counselor); place(meBubble.current, h.me); }, { timeScale: speed, illustrated: pilot2D });
+    const stage = createWalkStage(canvas, (h) => {
+      place(coBubble.current, h.counselor);
+      place(meBubble.current, h.me);
+      if (pilot2D) {
+        placeFigure(meArtRef.current, h.meFoot, h.me);
+        placeFigure(counselorArtRef.current, h.counselorFoot, h.counselor);
+      }
+    }, { timeScale: speed, illustrated: pilot2D });
     stageRef.current = stage;
     stage.setMe(me, colorsRef.current);
     stage.toDoor();
@@ -404,6 +426,20 @@ export default function WalkProto({ onExit, embedded = false, initialMe, pilot2D
   return (
     <div data-walk-proto style={{ ...sx("inset:0; overflow:hidden; background:#e4ece6; touch-action:manipulation; user-select:none; -webkit-user-select:none"), position: embedded ? "absolute" : "fixed", zIndex: embedded ? 30 : 1500 }}>
       <canvas ref={canvasRef} style={sx("position:absolute; inset:0; width:100%; height:100%; display:block")} />
+      {/* 2.5D 시험판: SVG 인물을 HTML 이미지로 직접 렌더한다.
+          Three.js TextureLoader가 SVG를 읽지 못해도 화면에서 사라지지 않는다. */}
+      {pilot2D && <>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img ref={meArtRef} src={figureSrc(me, phase === "walk" ? "walk" : phase === "talk" || phase === "sit" ? "pew" : "stand", "front")}
+          alt="내 마음 산책 캐릭터" data-walk-pilot-figure="me"
+          style={sx("position:absolute; left:50%; top:45%; height:120px; width:80px; transform:translate(-50%,-100%); object-fit:contain; pointer-events:none; z-index:2")} />
+        {counselor && <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img ref={counselorArtRef} src={figureSrc(counselor, phase === "walk" ? "walk" : phase === "talk" || phase === "sit" ? "pew" : "stand", "front")}
+            alt="AI 마음 동행 캐릭터" data-walk-pilot-figure="counselor"
+            style={sx("position:absolute; left:56%; top:42%; height:120px; width:80px; transform:translate(-50%,-100%); object-fit:contain; pointer-events:none; z-index:2")} />
+        </>}
+      </>}
 
       {/* 머리 위 말풍선 — 위치는 장면이 매 장면 옮긴다 */}
       <div ref={coBubble} data-walk-bubble="counselor" onClick={() => { if (phaseRef.current === "walk") runQueue(); }}
