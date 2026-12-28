@@ -78,117 +78,77 @@ export function buildGardenInterior(id: RoomId): GardenBuilding {
   }
 
 
-  // V3: 외부를 보고서도 네 건물을 구별할 수 있는 고유 실루엣.
-  // 이전 버전은 네모 벽에 평평한 지붕만 올려 건물이 모두 비슷했다.
-  const externalTrim=mat(0xe8d8b3), darkTrim=mat(0x594934), copper=mat(0x9e855e,.53),tile=mat(0x495a5b);
-  const sphere=(r:number,m:T.Material,x:number,y:number,z:number,parent:T.Object3D=root)=>{
-    const o=new T.Mesh(new T.SphereGeometry(r,16,10),m);o.position.set(x,y,z);o.castShadow=true;parent.add(o);return o;
-  };
-  const pitchRoof=(width:number,depth:number,y:number,rise:number,m:T.Material,parent:T.Object3D=roof)=>{
-    const length=Math.hypot(width/2,rise)+.7;
-    const angle=Math.atan2(rise,width/2);
-    for(const side of [-1,1]){
-      const slab=box(length,.30,depth+1.25,m,side*width/4,y+rise/2,0,parent);
-      slab.rotation.z=side===-1?angle:-angle;
+  // V3 EXTERIOR: different building silhouettes, not four flat boxes.
+  // All added roof/facade parts follow the scene's preview-only scaling.
+  const ridgeMat=mat(0x514c45),tileMat=mat(0x535c66),goldMat=mat(0xb39a61,.42);
+  function gableRoof(span:number,depth:number,rise:number,y:number){
+    const angle=Math.atan2(rise,span/2);
+    const length=Math.hypot(span/2,rise)+.55;
+    for(const sign of [-1,1]){
+      const panel=box(length,.30,depth+1.3,roofMat,sign*span/4,y+rise/2,0,roof);
+      panel.rotation.z=sign===-1?angle:-angle;
     }
-    box(.22,.35,depth+1.3,externalTrim,0,y+rise,0,parent);
-  };
+    box(.20,.28,depth+1.3,ridgeMat,0,y+rise,0,roof);
+  }
   if(id==="church"){
-    // Country chapel: prominent pitched roof, timber porch, bell tower, clear main entrance.
-    pitchRoof(w+1.0,d+.4,floor+height,3.1,roofMat);
-    for(const x of [-2.5,2.5]){
-      cyl(.23,.26,3.2,wood,x,floor+1.6,d/2+1.05);
-      const porch=box(3.3,.28,2.3,roofMat,x/2,floor+3.2,d/2+.85,roof);porch.rotation.z=x<0?.10:-.10;
-    }
-    box(2.9,4.1,2.8,wallMat,0,floor+height+1.25,-d/2+2.2,roof);
-    pitchRoof(3.4,3.4,floor+height+3.3,1.55,roofMat,roof);
-    for(const x of [-.9,.9])box(.12,1.5,.12,darkTrim,x,floor+height+1.3,-d/2+3.64,roof);
-    sphere(.55,copper,0,floor+height+3,-d/2+3.68,roof);
-    box(2.4,.3,.20,wood,0,floor+2.85,d/2+.05,front);
-    for(const side of [-1,1])for(const z of [-3.5,0,3.5]){
-      box(.18,3.1,.24,wood,side*(w/2+.12),floor+3.55,z,front);
-    }
-    // Indoor wall sconces, a central aisle and visible rows of long wooden pews.
-    box(1.6,.025,d-3.2,trim,0,floor+.018,.2);
-    for(const z of [-3.1,-.5,2.1]){
-      for(const side of [-1,1]){
-        const x=side*3.15;
-        box(2.8,.14,.71,wood,x,floor+.42,z);
-        box(2.8,.73,.12,wood,x,floor+.77,z+.38);
-        for(const dx of [-1.1,1.1])box(.14,.40,.52,darkWood,x+dx,floor+.2,z);
-      }
+    gableRoof(w+1.1,d+1.0,2.7,floor+height);
+    // Raised wooden bell tower and porch clearly visible outside.
+    box(2.4,3.8,2.4,wallMat,0,floor+height+1.5,-d/2+2.5,roof);
+    const bellRoof=cyl(0,1.55,2.0,tileMat,0,floor+height+4.45,-d/2+2.5,6,roof);
+    bellRoof.rotation.y=Math.PI/6;
+    cyl(.5,.5,.6,goldMat,0,floor+height+2.8,-d/2+3.75,12,roof);
+    for(const x of [-2.4,2.4])cyl(.22,.22,3,wood,x,floor+1.5,d/2+.6);
+    box(5.4,.22,2.0,roofMat,0,floor+3.1,d/2+.65,roof);
+    box(1.7,.04,d-3,trim,0,floor+.02,0);
+    for(const z of [-3.0,-.4,2.2])for(const side of [-1,1]){
+      const x=side*3.1;
+      box(2.3,.12,.64,wood,x,floor+.41,z);
+      box(2.3,.70,.12,wood,x,floor+.75,z+.37);
     }
   }else if(id==="cathedral"){
-    // Twin stone towers, colored rose window and high vaulted roof.
-    pitchRoof(w+1.3,d+.3,floor+height,4.1,roofMat);
-    for(const x of [-w/2+1.2,w/2-1.2]){
-      box(2.5,height+4.0,2.65,churchStone,x,floor+(height+4)/2,d/2-1.0,front);
-      cyl(1.5,1.5,2.35,roofMat,x,floor+height+5.1,d/2-1.0,6,roof);
-      sphere(.19,metal,x,floor+height+6.55,d/2-1.0,roof);
-      for(const y of [floor+2.4,floor+5.1,floor+8.0]){
-        box(.12,1.25,1.05,stained[(Math.round(y)*3)%3],x-.04,y,d/2+.4,front);
-      }
+    gableRoof(w+1.0,d+1.0,3.5,floor+height);
+    // Two tall front towers and a colored circular rose window.
+    for(const x of [-w/2+1.1,w/2-1.1]){
+      box(2.3,height+3.7,2.4,churchStone,x,floor+(height+3.7)/2,d/2-1.0,front);
+      cyl(0,1.6,3.7,tileMat,x,floor+height+5.3,d/2-1.0,6,roof);
+      box(.12,1.35,1.0,stained[1],x,floor+height-1.8,d/2+.25,front);
     }
-    const rose=new T.Mesh(new T.TorusGeometry(1.35,.22,8,32),trim);
-    rose.position.set(0,floor+height-1.4,d/2+.20);front.add(rose);
-    const roseGlass=new T.Mesh(new T.CircleGeometry(1.20,32),stained[1]);
-    roseGlass.position.set(0,floor+height-1.4,d/2+.19);front.add(roseGlass);
-    for(let i=0;i<8;i++){
-      const a=i*Math.PI/4;
-      const spoke=box(.075,2.4,.06,externalTrim,0,floor+height-1.4,d/2+.27,front);
-      spoke.rotation.z=a;
-    }
-    for(const x of [-4.7,4.7])for(const z of [-4.8,0,4.8]){
-      cyl(.42,.50,5.4,churchStone,x,floor+2.7,z);
-      box(.9,.35,.9,trim,x,floor+5.4,z);
-    }
-    box(1.6,.03,d-3.6,trim,0,floor+.02,.15);
-    for(const z of [-3.0,-.5,2.0])for(const side of [-1,1]){
-      const x=side*3.25;
-      box(2.85,.12,.78,darkWood,x,floor+.41,z);
-      box(2.85,.73,.13,wood,x,floor+.76,z+.43);
-      for(const dx of [-1.15,1.15])box(.12,.39,.55,darkWood,x+dx,floor+.2,z);
+    const rose=new T.Mesh(new T.TorusGeometry(1.4,.18,7,28),trim);
+    rose.position.set(0,floor+height-1.7,d/2+.24);front.add(rose);
+    const pane=new T.Mesh(new T.CircleGeometry(1.27,28),stained[0]);
+    pane.position.set(0,floor+height-1.7,d/2+.23);front.add(pane);
+    box(1.65,.03,d-3.4,trim,0,floor+.02,.2);
+    for(const z of [-3.2,-.5,2.2])for(const x of [-3,3]){
+      box(2.35,.12,.68,wood,x,floor+.41,z);
+      box(2.35,.77,.12,wood,x,floor+.79,z+.39);
     }
   }else if(id==="temple"){
-    // Buddhist hall with layered curved eaves and red-brown wooden columns.
+    // Multi-level temple eaves, deep red columns and prayer mats.
     for(const level of [0,1]){
-      const y=floor+height+level*1.25,wide=w+1.9-level*2.0;
-      pitchRoof(wide,d+1.8-level*1.8,y,1.45-level*.2,roofMat);
-      for(const side of [-1,1]){
-        const eave=box(.33,.35,d+2.5-level*1.3,tile,side*(wide/2+.15),y+.18,0,roof);
-        eave.rotation.z=side*.20;
-      }
+      const span=w+2.4-level*2;
+      gableRoof(span,d+2-level*1.5,1.45-level*.2,floor+height+level*1.05);
     }
-    for(const x of [-w/2+1.0,w/2-1.0])for(const z of [-d/2+1.2,d/2-1.2]){
-      cyl(.34,.37,5.1,wood,x,floor+2.55,z);
-      box(.85,.40,.85,externalTrim,x,floor+5.1,z);
+    for(const x of [-w/2+.85,w/2-.85])for(const z of [-d/2+1,d/2-1]){
+      cyl(.32,.32,5.1,wood,x,floor+2.55,z);
+      box(.75,.22,.75,goldMat,x,floor+5.15,z);
     }
-    for(const z of [-2.8,0,2.8])for(const x of [-3.7,3.7]){
-      box(.20,2.0,.17,wood,x,floor+3.3,z);
-      box(2.5,.17,.16,copper,x,floor+4.35,z);
-    }
-    // Side meditation mats and lotus stands balance the altar.
-    for(const z of [-2.8,0,2.6])for(const x of [-3.1,3.1]){
-      box(1.25,.12,.95,trim,x,floor+.07,z);
-      cyl(.24,.3,.50,copper,x+1.05,floor+.25,z);
-    }
+    for(const x of [-3.4,3.4])for(const z of [-3,0,3])
+      box(1.2,.09,.95,trim,x,floor+.055,z);
   }else{
-    // Meditation pavilion: open glass rotunda and a visible double glass lantern dome.
-    const crown=mat(0xb7c6b7,.5);
-    cyl(7.2,7.2,.36,roofMat,0,floor+5.65,0,32,roof);
-    cyl(4.3,5.35,2.0,crown,0,floor+6.75,0,24,roof);
-    cyl(1.8,3.5,1.65,glass,0,floor+8.3,0,24,roof);
-    cyl(.8,.8,.2,metal,0,floor+9.2,0,24,roof);
+    // Meditation glass rotunda, broad canopy, skylight dome.
+    cyl(7.2,7.2,.35,roofMat,0,floor+5.75,0,32,roof);
+    cyl(3.8,5.5,2.1,glass,0,floor+7.0,0,24,roof);
+    cyl(.85,.85,.18,goldMat,0,floor+8.25,0,20,roof);
     for(let i=0;i<12;i++){
-      const a=i*Math.PI/6,x=Math.sin(a)*5.4,z=Math.cos(a)*5.4;
-      box(.14,4.8,.14,wood,x,floor+2.65,z);
+      const angle=i*Math.PI/6;
+      const x=Math.sin(angle)*5.45,z=Math.cos(angle)*5.45;
+      box(.12,4.6,.12,wood,x,floor+2.6,z);
     }
-    for(let i=0;i<16;i++){
-      const a=i*2*Math.PI/16,x=Math.sin(a)*3.7,z=Math.cos(a)*3.7;
-      const cushion=box(.9,.12,.65,trim,x,floor+.075,z);cushion.rotation.y=a;
+    for(let i=0;i<12;i++){
+      const angle=i*2*Math.PI/12;
+      const matPad=box(.85,.10,.65,trim,Math.sin(angle)*3.6,floor+.06,Math.cos(angle)*3.6);
+      matPad.rotation.y=angle;
     }
-    const ring=new T.Mesh(new T.TorusGeometry(2.5,.11,8,48),metal);
-    ring.rotation.x=Math.PI/2;ring.position.set(0,floor+.05,0);root.add(ring);
   }
 
   // 기존 네 공간의 좌석 좌표와 동일한 곳에 시각적으로 확실한 벤치/쿠션 배치.
