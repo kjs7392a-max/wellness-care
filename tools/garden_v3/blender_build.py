@@ -16,8 +16,8 @@ random.seed(717)
 def clear():
     bpy.ops.object.select_all(action='SELECT')
     bpy.ops.object.delete(use_global=False)
-    for m in list(bpy.data.materials):
-        bpy.data.materials.remove(m)
+    # Preserve material datablocks reused by the five exports in one Blender run.
+    # Removing them invalidates the material pointers captured above.
 
 def mat(name,color,rough=.65,metal=0):
     m=bpy.data.materials.get(name)
