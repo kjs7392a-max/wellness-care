@@ -109,7 +109,7 @@ export function buildGardenInterior(id: RoomId): GardenBuilding {
     gableRoof(w+1.0,d+1.0,3.5,floor+height);
     // Two tall front towers and a colored circular rose window.
     for(const x of [-w/2+1.1,w/2-1.1]){
-      box(2.3,height+3.7,2.4,churchStone,x,floor+(height+3.7)/2,d/2-1.0,front);
+      box(2.3,height+3.7,2.4,wallMat,x,floor+(height+3.7)/2,d/2-1.0,front);
       cyl(0,1.6,3.7,tileMat,x,floor+height+5.3,d/2-1.0,6,roof);
       box(.12,1.35,1.0,stained[1],x,floor+height-1.8,d/2+.25,front);
     }
