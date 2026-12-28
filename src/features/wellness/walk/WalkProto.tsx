@@ -84,7 +84,7 @@ function startWind(ac: AudioContext, gain = 0.05): () => void {
 }
 
 /** embedded = 앱(마음 쉼터) 안에 띄울 때 — 앱 화면 틀을 채우고, 문 앞에서 나가면 onExit(마음 쉼터로) */
-export default function WalkProto({ onExit, embedded = false, initialMe, pilot2D = false, characterScale = 1 }: { onExit?: () => void; embedded?: boolean; /** 마음 쉼터에서 고른 내 캐릭터 */ initialMe?: AvatarId | null; /** 테스트 전용 2.5D 캐릭터 */ pilot2D?: boolean; /** 시험판에서만 바꿀 전신 크기 */ characterScale?: number } = {}) {
+export default function WalkProto({ onExit, embedded = false, initialMe, pilot2D = false, characterScale = 1, fastConsult = false }: { onExit?: () => void; embedded?: boolean; /** 마음 쉼터에서 고른 내 캐릭터 */ initialMe?: AvatarId | null; /** 테스트 전용 2.5D 캐릭터 */ pilot2D?: boolean; /** 시험판에서만 바꿀 전신 크기 */ characterScale?: number; /** 별도 시험판의 즉시 상담 흐름 */ fastConsult?: boolean } = {}) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageRef = useRef<WalkStage | null>(null);
   const coBubble = useRef<HTMLDivElement | null>(null);
@@ -252,6 +252,10 @@ export default function WalkProto({ onExit, embedded = false, initialMe, pilot2D
 
   const ringBell = async () => {
     if (!go("opening")) return;
+    if (fastConsult) {
+      stageRef.current?.toStart(); go("choose"); wind(true);
+      return;
+    }
     const ac = audio();
     if (ac && soundRef.current) dingDong(ac);
     // iOS: 첫 음성은 사용자 동작 안에서 — 빈 말로 열어 둔다
@@ -268,17 +272,30 @@ export default function WalkProto({ onExit, embedded = false, initialMe, pilot2D
     say(greeting(nameOf(who), visits > 0));
     setMetDone(true);
   };
+  const openInstantConsult = (who: AvatarId) => {
+    stageRef.current?.setCounselor(who);
+    stageRef.current?.quickConsult();
+    clearQueue(); setCoLine(null); setMeLine(null); setRisk(false);
+    // 시험판 전용: 중간 연출과 튜토리얼을 생략하고 바로 대화 가능하게 만든다.
+    phaseRef.current = "talk"; setPhaseRaw("talk");
+    say(greeting(nameOf(who), visits > 0));
+  };
   const walkOn = () => { void chooseRoad(); };
   const chooseRoad = async () => {
     if (!bg || phaseRef.current !== "choose") return;
     // 갈림길은 숲길에서 — 다른 배경을 고르면 흰빛 너머 그 배경으로
-    if (bg !== stageRef.current?.world()) await whiteOut(() => { stageRef.current?.toStart(bg); wind(true); });
+    if (bg !== stageRef.current?.world()) {
+      if (fastConsult) { stageRef.current?.toStart(bg); wind(true); }
+      else await whiteOut(() => { stageRef.current?.toStart(bg); wind(true); });
+    }
+    if (fastConsult && counselor) { openInstantConsult(counselor); return; }
     const next = afterChoose(counselor);
     if (next === "pick") { go("pick"); return; }
     await startMeet(counselor!);
   };
   const pick = async (who: AvatarId) => {
     setCounselor(who); counselorRef.current = who;
+    if (fastConsult) { openInstantConsult(who); return; }
     stageRef.current?.setCounselor(who);
     phaseRef.current = "pick";
     await startMeet(who);
@@ -287,7 +304,7 @@ export default function WalkProto({ onExit, embedded = false, initialMe, pilot2D
   const startWalk = async () => {
     if (!go("walk")) return;
     setCoLine(null);
-    enqueue(visits > 0 ? REVISIT_WALK : TUTORIAL);
+    if (!fastConsult) enqueue(visits > 0 ? REVISIT_WALK : TUTORIAL);
     await stageRef.current?.walk(() => enqueue([nearLine(stageRef.current?.world() ?? "forest")]));
     clearQueue(); setCoLine(null);
     if (!go("sit")) return;
@@ -508,7 +525,7 @@ export default function WalkProto({ onExit, embedded = false, initialMe, pilot2D
           <SwatchRow label="옷 색" items={TOP_SWATCHES} value={colors.top} base={avatarOf(me)?.shirt ?? "#a9c2e8"} onPick={(id) => setColors((c) => ({ ...c, top: id }))} />
           </>)}
           {pilot2D && <div style={sx("font-size:12px; color:#506d60; line-height:1.6; text-align:center")}>40대 여성 캐릭터 1명 시험 중 · 얼굴과 산책 동작은 동일한 2D 원화입니다. 나이·헤어스타일 변경은 아직 적용하지 않았습니다.</div>}
-          <button type="button" onClick={() => void ringBell()} style={btn(true)}>벨 누르기</button>
+          <button type="button" onClick={() => void ringBell()} style={btn(true)}>{fastConsult ? "시작하기" : "벨 누르기"}</button>
           <div style={sx("font-size:11.5px; color:#8aa596; text-align:center; line-height:1.5")}>시험판 — 흐름과 분위기를 보는 화면이에요. 대화와 꾸민 모습은 저장되지 않아요.</div>
         </div>
       )}
@@ -557,7 +574,7 @@ export default function WalkProto({ onExit, embedded = false, initialMe, pilot2D
         </div>
       )}
 
-      {phase === "meet" && metDone && (
+      {!fastConsult && phase === "meet" && metDone && (
         <div style={{ ...card, padding: 12 }}>
           <button type="button" onClick={() => void startWalk()} style={btn(true)}>같이 걷기</button>
         </div>
