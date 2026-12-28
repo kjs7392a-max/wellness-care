@@ -32,13 +32,13 @@ function prepareVillage(canvas:HTMLCanvasElement,enter:(id:GardenRoom)=>void,onR
  scene.background=new T.Color("#bbd4d2");
  scene.fog=new T.Fog("#bbd4d2",155,390);
  const camera=new T.PerspectiveCamera(54,1,.2,520);
- camera.position.set(0,50,107);
+ camera.position.set(8,15,71);
  const controls=new OrbitControls(camera,canvas);
  controls.enableDamping=true;controls.dampingFactor=.06;
  controls.enablePan=false;
  controls.minDistance=8;controls.maxDistance=215;
  controls.minPolarAngle=.23;controls.maxPolarAngle=1.32;
- controls.target.set(0,1,-17);
+ controls.target.set(0,1.5,36);
  controls.update();
  scene.add(new T.HemisphereLight("#f4f0da","#536947",1.85));
  const sun=new T.DirectionalLight("#ffe6bc",2.45);
@@ -231,7 +231,7 @@ function prepareVillage(canvas:HTMLCanvasElement,enter:(id:GardenRoom)=>void,onR
  return {
    choose,
    reset(){
-     follow=false;camera.position.set(0,50,107);controls.target.set(0,1,-17);controls.update();
+     follow=false;camera.position.set(8,15,71);controls.target.set(0,1.5,36);controls.update();
    },
    dispose(){
      dead=true;cancelAnimationFrame(frames);observer.disconnect();
@@ -276,15 +276,15 @@ export default function GardenV3Village({onEnter}:{onEnter:(id:GardenRoom)=>void
    <canvas ref={canvas} style={{width:"100%",height:"100%",display:"block",touchAction:"none",cursor:"grab"}} aria-label="넓은 마음정원 속 네 건물. 마우스나 손가락으로 둘러볼 수 있습니다."/>
    <header style={{position:"absolute",top:14,left:14,right:14,display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:8,pointerEvents:"none"}}>
      <div style={{borderRadius:16,background:"rgba(252,249,237,.93)",padding:"13px 17px",boxShadow:"0 5px 24px #12382420",pointerEvents:"auto"}}>
-       <div style={{fontSize:11,letterSpacing:1,color:"#527361"}}>마음이 쉬어가는 3D 정원</div>
+       <div style={{fontSize:11,letterSpacing:1,color:"#527361"}}>마음정원 V3 · 12월 28일 NPC 복원판</div>
        <h1 style={{fontSize:22,color:"#294936",margin:"4px 0 0"}}>마음정원</h1>
-       <div style={{fontSize:12,color:"#52705a",marginTop:5}}>{going?"선택한 공간까지 걸어가고 있어요.":"넓어진 정원 · 산책하는 주민 14명 · 4개 공간"}</div>
+       <div style={{fontSize:12,color:"#52705a",marginTop:5}}>{going?"선택한 공간까지 걸어가고 있어요.":"입구에서 NPC 캐릭터 14명을 가까이 볼 수 있습니다."}</div>
      </div>
      <a href="/garden-v2-preview" style={{background:"rgba(252,249,237,.93)",padding:"10px 12px",borderRadius:11,textDecoration:"none",color:"#355641",fontSize:12,pointerEvents:"auto"}}>이전 V2 보기</a>
    </header>
    <div style={{position:"absolute",bottom:14,left:12,right:12,display:"flex",flexDirection:"column",alignItems:"center",gap:8,pointerEvents:"none"}}>
      <div aria-live="polite" style={{padding:"8px 14px",borderRadius:99,background:"rgba(248,246,235,.90)",fontSize:12,color:error?"#a13f36":"#355640",boxShadow:"0 3px 20px #15382620"}}>
-       {error||(!ready?"정원과 네 건물을 불러오는 중…":going?"캐릭터가 실제 길을 따라 이동 중…":"건물이나 아래 공간을 누르면 캐릭터가 걸어가요")}
+       {error||(!ready?"건물을 불러오는 중 · 주민 캐릭터는 이미 움직이고 있습니다.":going?"선택한 장소로 걸어가고 있습니다.":"산책하는 NPC 11명 · 쉬는 NPC 3명 · 불당에서 간단히 절하기")}
      </div>
      <nav aria-label="마음정원 건물 선택" style={{width:"min(630px,100%)",padding:10,borderRadius:17,background:"rgba(250,248,238,.94)",boxShadow:"0 5px 26px #13382638",display:"grid",gridTemplateColumns:"repeat(4,minmax(0,1fr))",gap:7,pointerEvents:"auto"}}>
        {SITES.map((s,i)=><button key={s.id} type="button" disabled={!ready||!!going} onClick={()=>choose(s.id)}
