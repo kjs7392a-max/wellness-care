@@ -11,6 +11,7 @@ import {freeFloor,freePath,cursorSeat,cursorPath} from './free-navigation';
 import {floorPose} from './pose';
 import {templePose} from './temple-pose';
 import {ritualFor,templeRitual} from './temple-ritual';
+import {FULL_PROSTRATION_SECONDS,fullProstrationAt} from './temple-full-prostration';
 import {destinationPath} from './destination-path';
 import {dragOrbit,orbitOffset} from './camera-orbit';
 import {SEATS,seatOf,roomAt,floorHeight,interiorEntry,toWorld,OUTDOOR_EDGES,type Seat,PLACES,START,NODES,EDGES,pathBetween,closestEdge,walkable,nearbyRoom,moveToward,distance,avatarModel,placeOf,type Point,type RoomId} from './navigation';
@@ -291,26 +292,30 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   ripple.visible=rippleAge<1.35;
   if(ripple.visible){const progress=rippleAge/1.35;ripple.scale.setScalar(.5+progress*3);rippleMat.opacity=(1-progress)*.68}
   residents?.update(dt,position);
-  if(gardenCharacter){gardenCharacter.pose.walking=didMove&&posture==='standing';gardenCharacter.pose.seated=posture!=='standing'&&posture!=='rising';gardenCharacter.pose.floor=!!chosenSeat?.floor;gardenCharacter.pose.talking=false;gardenCharacter.update(dt)}
-  if(avatar){
-    // Temple activities use the existing seated chibi without changing the shared model.
-    // One bow includes bending forward and returning upright; meditation is a calm idle loop.
-    avatar.rotation.x=0;
-    avatar.position.set(0,0,0);
-    if(opts.pilotVillage&&roomAt(position)==='temple'&&posture==='seated'){
-      if(templeActivity==='bowing'){
-        templeActivityTime+=dt;
-        const phase=Math.min(1,templeActivityTime/3.5);
-        const bow=Math.sin(Math.PI*phase)**2;
-        avatar.rotation.x=bow*.88;
-        avatar.position.y=-bow*.035;
-        if(phase>=1){templeActivity=null;templeActivityTime=0;report()}
-      }else if(templeActivity==='meditating'){
-        templeActivityTime+=dt;
-        avatar.rotation.x=Math.sin(templeActivityTime*.85)*.018;
+  if(gardenCharacter){
+    let fullBow:ReturnType<typeof fullProstrationAt>|undefined;
+    if(opts.pilotVillage&&roomAt(position)==='temple'&&posture==='seated'&&templeActivity==='bowing'){
+      templeActivityTime+=dt;
+      fullBow=fullProstrationAt(templeActivityTime);
+      if(fullBow.done){
+        templeActivity=null;templeActivityTime=0;fullBow=undefined;report();
       }
     }
-    avatar.updateWorldMatrix(true,true)
+    gardenCharacter.pose.fullProstration=fullBow;
+    gardenCharacter.pose.walking=didMove&&posture==='standing';
+    gardenCharacter.pose.seated=posture!=='standing'&&posture!=='rising'&&!(fullBow&&fullBow.standing>.12);
+    gardenCharacter.pose.floor=!!chosenSeat?.floor;
+    gardenCharacter.pose.talking=false;
+    gardenCharacter.update(dt);
+  }
+  if(avatar){
+    avatar.rotation.x=0;
+    avatar.position.set(0,0,0);
+    if(opts.pilotVillage&&roomAt(position)==='temple'&&posture==='seated'&&templeActivity==='meditating'){
+      templeActivityTime+=dt;
+      avatar.rotation.x=Math.sin(templeActivityTime*.85)*.018;
+    }
+    avatar.updateWorldMatrix(true,true);
   }
   if(posture!=='standing')cursorRing.visible=false;
   if(chosenSeat&&(posture==='praying'||posture==='bowing')){
