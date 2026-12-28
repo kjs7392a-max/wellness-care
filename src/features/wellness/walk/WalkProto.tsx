@@ -448,7 +448,7 @@ export default function WalkProto({ onExit, embedded = false, initialMe, pilot2D
       {pilot2D && <>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img ref={meArtRef} src={figureSrc(me, phase === "walk" ? "walk" : phase === "talk" || phase === "sit" ? "pew" : "stand", "front")}
-          alt="내 마음 산책 캐릭터" data-walk-pilot-figure="me"
+          alt="내 마음정원 캐릭터" data-walk-pilot-figure="me"
           style={sx("position:absolute; left:50%; top:45%; height:120px; width:80px; transform:translate(-50%,-100%); object-fit:contain; pointer-events:none; z-index:2")} />
         {counselor && <>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -475,7 +475,7 @@ export default function WalkProto({ onExit, embedded = false, initialMe, pilot2D
       {/* 위 줄 */}
       <div style={sx("position:absolute; left:12px; right:12px; top:calc(12px + env(safe-area-inset-top)); z-index:5; display:flex; align-items:center; gap:8px")}>
         <button type="button" onClick={exit} style={pill}>‹ 나가기</button>
-        <div style={sx("flex:1; text-align:center; font-size:12.5px; font-weight:800; color:#4d6a5a; text-shadow:0 1px 2px rgba(255,255,255,0.7)")}>마음 산책 · 시험판</div>
+        <div style={sx("flex:1; text-align:center; font-size:12.5px; font-weight:800; color:#4d6a5a; text-shadow:0 1px 2px rgba(255,255,255,0.7)")}>마음정원 · 시험판</div>
         <button type="button" onClick={() => { setSound((v) => !v); audio(); }} aria-pressed={sound} style={pill}>{sound ? "소리 켜짐" : "소리 꺼짐"}</button>
       </div>
       {phase === "talk" && (
