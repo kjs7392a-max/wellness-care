@@ -45,6 +45,22 @@ export default function Village({onClose,onList,onProfile,avatarId='haneul',acti
       </> : <span>{placeOf(frame.room).name} · 자리로 이동하고 있어요.</span>)
       : frame.landmark==='pond' ? <><span>소원 연못 · 잠시 마음을 쉬어가세요.</span><button type="button" onClick={()=>stage.current?.tossCoin()}>🪙 동전 던지기</button><span>던진 동전 {frame.coinCount}개 · 실제 결제 없이 마음만 담아요.</span></> : frame.landmark==='wish-stone' ? <><span>소원 비석 · 바라는 마음을 떠올려 보세요.</span><button type="button" onClick={()=>setWishMade(true)}>{wishMade?'소원을 마음에 담았어요':'소원 빌기'}</button></> : <span>{pilotVillage?'교회·성당·불당·명상룸으로 걸어가는 길에서 정원을 둘러보세요.':'건물이나 정원의 명소를 골라 걸어가 보세요.'}</span>}
    </div>
+   {pilotVillage && !frame.room && frame.landmark && (
+    <aside aria-label="지나가는 정원의 풍경" style={{
+      position:'absolute',left:16,top:105,zIndex:6,
+      padding:'11px 13px',maxWidth:'min(290px,75vw)',
+      borderRadius:16,background:'rgba(250,248,234,.92)',
+      border:'1px solid rgba(255,255,255,.8)',boxShadow:'0 4px 22px #20372b22',
+      color:'#355142',display:'flex',flexDirection:'column',gap:6
+    }}>
+      <strong style={{fontSize:13}}>{frame.landmark==='pond'?'🪷 소원 연못':'🪨 소원 비석'}</strong>
+      <span style={{fontSize:11,lineHeight:1.6}}>{frame.landmark==='pond'?'연못을 지나며 마음속으로 소원을 빌어 보세요.':'잠시 바라는 마음을 떠올려 보세요.'}</span>
+      {frame.landmark==='pond'?
+        <button type="button" onClick={()=>stage.current?.tossCoin()} style={{cursor:'pointer',padding:'8px 11px',borderRadius:10,border:'1px solid #cbbda1',background:'#f3ebd8',color:'#4d654f'}}>동전 던지기 · {frame.coinCount}회</button>:
+        <button type="button" onClick={()=>setWishMade(true)} style={{cursor:'pointer',padding:'8px 11px',borderRadius:10,border:'1px solid #cbbda1',background:'#f3ebd8',color:'#4d654f'}}>{wishMade?'마음에 담았어요':'조용히 소원 빌기'}</button>
+      }
+    </aside>
+   )}
    {frame.room && showSeats && frame.posture==='seated' && (
     <div style={{position:'absolute',bottom:110,left:12,right:12,zIndex:8,padding:12,borderRadius:16,background:'rgba(255,255,255,0.96)',boxShadow:'0 8px 24px #172c2240'}}>
       <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8,color:'#354e3f',fontWeight:700}}>
