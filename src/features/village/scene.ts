@@ -10,7 +10,7 @@ import {templePose} from './temple-pose';
 import {ritualFor,templeRitual} from './temple-ritual';
 import {destinationPath} from './destination-path';
 import {dragOrbit,orbitOffset} from './camera-orbit';
-import {SEATS,seatOf,roomAt,floorHeight,interiorEntry,toWorld,OUTDOOR_EDGES,type Seat,PLACES,START,NODES,EDGES,pathBetween,closestEdge,walkable,nearbyRoom,moveToward,distance,avatarModel,placeOf,type Point,type RoomId} from './navigation';
+import {SEATS,seatOf,roomAt,floorHeight,interiorEntry,pathBetween,toWorld,OUTDOOR_EDGES,type Seat,PLACES,START,NODES,EDGES,pathBetween,closestEdge,walkable,nearbyRoom,moveToward,distance,avatarModel,placeOf,type Point,type RoomId} from './navigation';
 export interface VillageFrame{position:Point;moving:boolean;near:RoomId|null;destination:RoomId|null;remaining:number;room:RoomId|null;seat:string|null;posture:'standing'|'praying'|'bowing'|'sitting'|'seated'|'rising'}
 export interface LabelPoint{id:RoomId;x:number;y:number;visible:boolean;seat?:string}
 export interface VillageStage{go(id:RoomId):void;pause():void;resume():void;setActive(on:boolean):void;canEnter(id:RoomId):boolean;enter(id:RoomId):void;sit(id:string):void;autoSeat():void;stand():void;exit():void;sitHere():void;manual(key:string,on:boolean):void;setAvatar(id:string):void;dispose():void}
@@ -82,17 +82,22 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
  function travel(target:Point,id:RoomId|null,seat:Seat|null=null,followRoad=false){destination=id;route=followRoad&&id?destinationPath(position,id):freePath(position,target);index=0;moving=route.length>0;targetSeat=seat;turning=false;keys.clear();report()}
  function go(id:RoomId){
   if(!ready||!active)return;
-  // 목적지 선택 시 별도 보행이나 '안으로 들어가기' 단계를 두지 않는다.
-  const arrive=()=>{
-   const selected=SEATS.filter(seat=>seat.room===id).sort((a,b)=>distance(interiorEntry(id),a.point)-distance(interiorEntry(id),b.point))[0];
-   position={...(selected?.point ?? interiorEntry(id))};
-   route=[];index=0;moving=false;destination=id;targetSeat=null;
-   chosenSeat=selected??null;turning=false;keys.clear();cursorRing.visible=false;
-   posture=selected?'seated':'standing';postureTime=0;pending=null;
-   if(selected)person.rotation.y=selected.yaw;
+  // 공간 이름만 선택하면 캐릭터가 직접 길을 따라 걷는다.
+  // 바닥을 눌러 이동 위치를 지정하는 방식은 사용하지 않는다.
+  const start=()=>{
+   const entry=interiorEntry(id);
+   const seats=SEATS.filter(seat=>seat.room===id);
+   const selected=seats.sort((a,b)=>distance(entry,a.approach)-distance(entry,b.approach))[0]??null;
+   const outdoor=destinationPath(position,id);
+   const inside=selected?pathBetween(placeOf(id).door,selected.point):pathBetween(placeOf(id).door,entry);
+   const path=[...outdoor,...inside].filter((point,i,all)=>i===0||distance(point,all[i-1])>.04);
+   if(!path.length)return;
+   route=path;index=0;moving=true;destination=id;
+   chosenSeat=null;targetSeat=selected;turning=false;keys.clear();cursorRing.visible=false;
+   posture='standing';postureTime=0;pending=null;
    report();
   };
-  afterStanding(arrive);
+  afterStanding(start);
  }
  function enter(id:RoomId){if(!canEnter(id))return;travel(interiorEntry(id),id);yaw=-placeOf(id).yaw;report()}
  function canEnter(id:RoomId){return ready&&active&&posture==='standing'&&!moving&&keys.size===0&&!roomAt(position)&&nearbyRoom(position)===id}
@@ -149,7 +154,7 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
  camera.position.set(0,4.3,START.z+zoom);camera.lookAt(0,1.6,START.z-5);
  function draw(now:number){if(dead)return;const dt=Math.min((now-last)/1000,.06);last=now;if(active&&!document.hidden){let didMove=false;const before={...position};
   if(ready&&posture==='standing'&&keys.size){let x=0,z=0;if(keys.has('forward')){x+=Math.sin(yaw);z-=Math.cos(yaw)}if(keys.has('back')){x-=Math.sin(yaw);z+=Math.cos(yaw)}if(keys.has('left')){x-=Math.cos(yaw);z-=Math.sin(yaw)}if(keys.has('right')){x+=Math.cos(yaw);z+=Math.sin(yaw)}const length=Math.hypot(x,z);if(length){const next={x:position.x+x/length*dt*2.4,z:position.z+z/length*dt*2.4};if(freeFloor(next))position=next}}
-  else if(ready&&posture==='standing'&&moving){while(index<route.length&&distance(position,route[index])<.06)index++;if(index>=route.length){moving=false;if(targetSeat)turning=true;}else{const step=moveToward(position,route[index],dt,2.4);position=step.point;if(step.done)index++}}
+  else if(ready&&posture==='standing'&&moving){while(index<route.length&&distance(position,route[index])<.06)index++;if(index>=route.length){moving=false;if(targetSeat)turning=true;}else{const step=moveToward(position,route[index],dt,destination?9:2.4);position=step.point;if(step.done)index++}}
   didMove=distance(before,position)>.0001;const groundY=floorHeight(position);person.position.set(position.x,groundY+.02,position.z);if(didMove)person.rotation.y=Math.atan2(position.x-before.x,position.z-before.z);
   if(turning&&targetSeat&&posture==='standing'){
    const delta=T.MathUtils.euclideanModulo(targetSeat.yaw-person.rotation.y+Math.PI,Math.PI*2)-Math.PI;person.rotation.y+=delta*Math.min(1,dt*7);
