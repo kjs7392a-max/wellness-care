@@ -398,7 +398,7 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   }
   // Change FOV together with the ritual camera; restore the normal view afterwards.
   if(opts.pilotVillage){
-    const targetFov=activeBow?35:54;
+    const targetFov=54;
     const nextFov=T.MathUtils.lerp(camera.fov,targetFov,Math.min(1,dt*6));
     if(Math.abs(nextFov-camera.fov)>.015){camera.fov=nextFov;camera.updateProjectionMatrix()}
   }
