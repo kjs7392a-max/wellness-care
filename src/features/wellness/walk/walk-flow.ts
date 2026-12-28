@@ -38,10 +38,19 @@ export const TOP_SWATCHES: readonly Swatch[] = [
   { id: null, name: "기본" }, { id: "#f2df8f", name: "노랑" }, { id: "#a9c2e8", name: "하늘" }, { id: "#f1c5b6", name: "분홍" },
   { id: "#a8d5b0", name: "연두" }, { id: "#c9b8ea", name: "보라" }, { id: "#2e3b5e", name: "남색" },
 ];
-export interface LookColors { hair: string | null; top: string | null }
+export type WalkAge = 20 | 30 | 40 | 50 | 60;
+export type WalkHairStyle = "default" | "long" | "bob" | "shortBob" | "short" | "sidePart" | "crop";
+export const WALK_AGES: readonly WalkAge[] = [20, 30, 40, 50, 60];
+export const WALK_HAIR_STYLES: readonly { id: WalkHairStyle; label: string }[] = [
+  { id: "default", label: "기본" }, { id: "long", label: "긴머리" },
+  { id: "bob", label: "단발" }, { id: "shortBob", label: "짧은 단발" },
+  { id: "short", label: "숏컷" }, { id: "sidePart", label: "가르마" },
+  { id: "crop", label: "짧은 스포츠" },
+];
+export interface LookColors { hair: string | null; top: string | null; age?: WalkAge; style?: WalkHairStyle }
 /** 같은 모습인지(캐릭터를 다시 만들지) 가르는 열쇠 */
 export function lookKey(avatar: AvatarId, c: LookColors = { hair: null, top: null }): string {
-  return `${avatar}|${c.hair ?? "-"}|${c.top ?? "-"}`;
+  return `${avatar}|${c.hair ?? "-"}|${c.top ?? "-"}|${c.age ?? "base"}|${c.style ?? "default"}`;
 }
 
 /** 공간 캐릭터(아바타) → 마음의 대화 캐릭터(대화 말투) — 같은 사람이다 */
