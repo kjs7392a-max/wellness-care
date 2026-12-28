@@ -16,11 +16,12 @@ export function renderWalkPortraits(): Partial<Record<AvatarId, string>> {
   try {
     renderer = new THREE.WebGLRenderer({ alpha: false, antialias: true, preserveDrawingBuffer: true });
     renderer.setPixelRatio(1);
-    renderer.setSize(192, 192, false);
+    renderer.setSize(256, 256, false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 20);
-    camera.position.set(0, 0.86, 2.7);
-    camera.lookAt(0, 0.80, 0);
+    // 머리 중심만 촬영: 몸통은 프레임 아래로 빼고 얼굴과 머리카락을 크게 보여준다.
+    camera.position.set(0, 0.97, 1.45);
+    camera.lookAt(0, 0.97, 0);
     for (const a of AVATARS) {
       const def = avatarOf(a.id);
       if (!def) continue;
