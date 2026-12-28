@@ -248,8 +248,17 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   const inside=roomAt(position),r=inside?placeOf(inside):null;
   const lookY=groundY+(chosenSeat?(chosenSeat.floor?.65:1.25):1.45),offset=orbitOffset({yaw,tilt,zoom},!!r,!!chosenSeat);
   const desired=new T.Vector3(position.x+offset.x,Math.max(groundY+.28,lookY+offset.y),position.z+offset.z),look=new T.Vector3(position.x,lookY,position.z);
+  // V2 시범: 착석 때 카메라를 건물 내부의 높은 근거리 시점으로 옮겨
+  // 벽 밖에서 실내를 보는 기존 카메라 문제를 완화한다.
+  if(opts.pilotVillage&&inside&&chosenSeat){
+    const building=placeOf(inside);
+    const c=Math.cos(building.yaw),sin=Math.sin(building.yaw);
+    const offsetX=1.15,offsetZ=1.2;
+    desired.set(position.x+offsetX*c+offsetZ*sin,groundY+3.0,position.z-offsetX*sin+offsetZ*c);
+    look.set(position.x,groundY+1.0,position.z);
+  }
   // Stop the camera before walls/roof instead of switching to another room scene.
-  const eye=new T.Vector3(position.x,groundY+(r?2.25:1.8),position.z),direction=desired.clone().sub(eye),length=direction.length();raycaster.set(eye,direction.normalize());raycaster.far=length;const obstruction=raycaster.intersectObjects(buildingRoots,true).find(h=>h.distance>.12);if(obstruction)desired.copy(eye).addScaledVector(direction,Math.max(.25,obstruction.distance-.2));raycaster.far=Infinity;
+  const eye=new T.Vector3(position.x,groundY+(r?2.25:1.8),position.z),direction=desired.clone().sub(eye),length=direction.length();raycaster.set(eye,direction.normalize());raycaster.far=length;const obstruction=opts.pilotVillage&&inside&&chosenSeat?undefined:raycaster.intersectObjects(buildingRoots,true).find(h=>h.distance>.12);if(obstruction)desired.copy(eye).addScaledVector(direction,Math.max(.25,obstruction.distance-.2));raycaster.far=Infinity;
   camera.position.lerp(desired,1-Math.exp(-dt*6));camera.lookAt(look);if(avatar)avatar.visible=camera.position.distanceTo(look)>.85;
   for(const marker of seatMarkers)marker.visible=false;
   const rect=canvas.getBoundingClientRect();events.labels([...PLACES.map(p=>{const v=new T.Vector3(p.position.x,p.labelHeight,p.position.z).project(camera);return {id:p.id,x:(v.x*.5+.5)*rect.width,y:(-.5*v.y+.5)*rect.height,visible:!inside&&v.z>-1&&v.z<1&&v.x>-1.3&&v.x<1.3&&v.y>-1.3&&v.y<1.3}}),...SEATS.map(s=>{const v=new T.Vector3(s.point.x,s.hipHeight+.25,s.point.z).project(camera);return {id:s.room,seat:s.id,x:(v.x*.5+.5)*rect.width,y:(-.5*v.y+.5)*rect.height,visible:s.room===inside&&posture==='standing'&&v.z>-1&&v.z<1&&Math.abs(v.x)<1&&Math.abs(v.y)<.9}})]);
