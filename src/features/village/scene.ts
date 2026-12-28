@@ -277,9 +277,11 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   if(opts.pilotVillage&&inside&&chosenSeat){
     const building=placeOf(inside);
     const c=Math.cos(building.yaw),sin=Math.sin(building.yaw);
-    const offsetX=1.15,offsetZ=1.2;
-    desired.set(position.x*villageScale+offsetX*c,groundY+3.35,position.z*villageScale+offsetZ*c);
-    look.set(position.x*villageScale,groundY+1.0,position.z*villageScale);
+    // A deliberate wide 3/4 interior shot rather than a face-sized closeup.
+    // Keep the camera within the newly expanded floor plan.
+    const offsetX=3.0,offsetZ=-4.2;
+    desired.set(position.x*villageScale+offsetX*c+offsetZ*sin,groundY+3.55,position.z*villageScale-offsetX*sin+offsetZ*c);
+    look.set(position.x*villageScale,groundY+1.1,position.z*villageScale);
   }
   // Stop the camera before walls/roof instead of switching to another room scene.
   const eye=new T.Vector3(position.x*villageScale,groundY+(r?2.25:1.8),position.z*villageScale),direction=desired.clone().sub(eye),length=direction.length();raycaster.set(eye,direction.normalize());raycaster.far=length;const obstruction=opts.pilotVillage&&inside&&chosenSeat?undefined:raycaster.intersectObjects(buildingRoots,true).find(h=>h.distance>.12);if(obstruction)desired.copy(eye).addScaledVector(direction,Math.max(.25,obstruction.distance-.2));raycaster.far=Infinity;
