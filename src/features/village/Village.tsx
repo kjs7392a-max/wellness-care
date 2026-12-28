@@ -30,7 +30,7 @@ export default function Village({onClose,onList,onProfile,avatarId='haneul',acti
   {failed&&<section className={s.error} role="alert"><h2>마을을 불러오지 못했어요.</h2><p>연결 상태와 브라우저의 그래픽 지원을 확인해 주세요.</p><button onClick={()=>window.location.reload()}>다시 불러오기</button><button onClick={onList}>공간 목록으로 보기</button></section>}
   {ready&&!failed&&<>
    <div className={s.status} aria-live="polite">
-    {frame.room ? (frame.posture==='standing' && !frame.moving ?
+    {frame.moving ? <span>{frame.destination ? placeOf(frame.destination).name : '선택한 공간'}으로 걸어가고 있어요.</span> : frame.room ? (frame.posture==='standing' && !frame.moving ?
       <>
        <span>{placeOf(frame.room).name} · 앉을 자리를 선택해 주세요.</span>
        <div className={s.actions}>
@@ -57,8 +57,8 @@ export default function Village({onClose,onList,onProfile,avatarId='haneul',acti
       </div>
     </div>
    )}
-   {!frame.room && frame.posture==='standing'&&<nav className={[s.destinations,onWalk?s.withWalk:''].join(' ')} aria-label="머물 공간 선택">{PLACES.map(p=><button key={p.id} onClick={()=>choose(p.id)} aria-pressed={frame.destination===p.id} className={frame.destination===p.id?s.selected:''}><BuildingIcon id={p.id}/><span>{p.name}</span></button>)}{onWalk&&<button data-village-walk onClick={()=>{stage.current?.pause();onWalk()}} className={s.walk} aria-label="마음정원 — AI 상담사와 이야기하기"><WalkIcon/><span>마음정원</span></button>}</nav>}
-   <p className={s.help}>공간을 선택하면 바로 이동해 앉습니다. 원하면 자리 변경을 선택하세요.</p>
+   {!frame.room && !frame.moving && frame.posture==='standing'&&<nav className={[s.destinations,onWalk?s.withWalk:''].join(' ')} aria-label="머물 공간 선택">{PLACES.map(p=><button key={p.id} onClick={()=>choose(p.id)} aria-pressed={frame.destination===p.id} className={frame.destination===p.id?s.selected:''}><BuildingIcon id={p.id}/><span>{p.name}</span></button>)}{onWalk&&<button data-village-walk onClick={()=>{stage.current?.pause();onWalk()}} className={s.walk} aria-label="마음정원 — AI 상담사와 이야기하기"><WalkIcon/><span>마음정원</span></button>}</nav>}
+   <p className={s.help}>공간을 누르면 캐릭터가 직접 걸어가 빈자리에 앉습니다. 원하면 자리 변경을 선택하세요.</p>
   </>}
  </main>;
 }
