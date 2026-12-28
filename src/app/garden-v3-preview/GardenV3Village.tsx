@@ -206,7 +206,7 @@ function prepareVillage(canvas:HTMLCanvasElement,enter:(id:GardenRoom)=>void,onR
    if(travel){
      const to=travel.points[travel.index];
      const delta=to.clone().sub(player.position);
-     const d=delta.length(),step=dt*10.5;
+     const d=delta.length(),step=dt*18;
      if(d<step){player.position.copy(to);travel.index++;
        if(travel.index===travel.points.length){
          const id=travel.id;travel=null;enter(id);return;
