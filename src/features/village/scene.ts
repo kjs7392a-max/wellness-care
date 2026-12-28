@@ -10,7 +10,7 @@ import {templePose} from './temple-pose';
 import {ritualFor,templeRitual} from './temple-ritual';
 import {destinationPath} from './destination-path';
 import {dragOrbit,orbitOffset} from './camera-orbit';
-import {SEATS,seatOf,roomAt,floorHeight,interiorEntry,pathBetween,toWorld,OUTDOOR_EDGES,type Seat,PLACES,START,NODES,EDGES,pathBetween,closestEdge,walkable,nearbyRoom,moveToward,distance,avatarModel,placeOf,type Point,type RoomId} from './navigation';
+import {SEATS,seatOf,roomAt,floorHeight,interiorEntry,toWorld,OUTDOOR_EDGES,type Seat,PLACES,START,NODES,EDGES,pathBetween,closestEdge,walkable,nearbyRoom,moveToward,distance,avatarModel,placeOf,type Point,type RoomId} from './navigation';
 export interface VillageFrame{position:Point;moving:boolean;near:RoomId|null;destination:RoomId|null;remaining:number;room:RoomId|null;seat:string|null;posture:'standing'|'praying'|'bowing'|'sitting'|'seated'|'rising'}
 export interface LabelPoint{id:RoomId;x:number;y:number;visible:boolean;seat?:string}
 export interface VillageStage{go(id:RoomId):void;pause():void;resume():void;setActive(on:boolean):void;canEnter(id:RoomId):boolean;enter(id:RoomId):void;sit(id:string):void;autoSeat():void;stand():void;exit():void;sitHere():void;manual(key:string,on:boolean):void;setAvatar(id:string):void;dispose():void}
