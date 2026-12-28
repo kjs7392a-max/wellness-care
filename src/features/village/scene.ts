@@ -312,9 +312,11 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
     const c=Math.cos(building.yaw),sin=Math.sin(building.yaw);
     // A deliberate wide 3/4 interior shot rather than a face-sized closeup.
     // Keep the camera within the newly expanded floor plan.
-    const offsetX=3.0,offsetZ=-4.2;
-    desired.set(position.x*villageScale+offsetX*c+offsetZ*sin,groundY+3.55,position.z*villageScale-offsetX*sin+offsetZ*c);
-    look.set(position.x*villageScale,groundY+1.1,position.z*villageScale);
+    // Frame the entire seated figure plus the surrounding chair at a comfortable distance.
+    // Do not center the camera on the face or allow nearby furniture to dominate the view.
+    const offsetX=3.7,offsetZ=6.2;
+    desired.set(position.x*villageScale+offsetX*c+offsetZ*sin,groundY+3.15,position.z*villageScale-offsetX*sin+offsetZ*c);
+    look.set(position.x*villageScale,groundY+(chosenSeat.floor?.48:.66),position.z*villageScale);
   }
   // Stop the camera before walls/roof instead of switching to another room scene.
   const eye=new T.Vector3(position.x*villageScale,groundY+(r?2.25:1.8),position.z*villageScale),direction=desired.clone().sub(eye),length=direction.length();raycaster.set(eye,direction.normalize());raycaster.far=length;const obstruction=opts.pilotVillage&&inside&&chosenSeat?undefined:raycaster.intersectObjects(buildingRoots,true).find(h=>h.distance>.12);if(obstruction)desired.copy(eye).addScaledVector(direction,Math.max(.25,obstruction.distance-.2));raycaster.far=Infinity;

@@ -100,11 +100,8 @@ export function buildGardenInterior(id: RoomId): GardenBuilding {
     for(const x of [-2.4,2.4])cyl(.22,.22,3,wood,x,floor+1.5,d/2+.6);
     box(5.4,.22,2.0,roofMat,0,floor+3.1,d/2+.65,roof);
     box(1.7,.04,d-3,trim,0,floor+.02,0);
-    for(const z of [-3.0,-.4,2.2])for(const side of [-1,1]){
-      const x=side*3.1;
-      box(2.3,.12,.64,wood,x,floor+.41,z);
-      box(2.3,.70,.12,wood,x,floor+.75,z+.37);
-    }
+    // 실제 앉는 자리에는 SEATS 기반 의자만 둔다.
+    // 이전의 대형 장의자가 같은 위치에 중복으로 생성돼 캐릭터 허리를 가렸다.
   }else if(id==="cathedral"){
     gableRoof(w+1.0,d+1.0,3.5,floor+height);
     // Two tall front towers and a colored circular rose window.
@@ -118,10 +115,7 @@ export function buildGardenInterior(id: RoomId): GardenBuilding {
     const pane=new T.Mesh(new T.CircleGeometry(1.27,28),stained[0]);
     pane.position.set(0,floor+height-1.7,d/2+.23);front.add(pane);
     box(1.65,.03,d-3.4,trim,0,floor+.02,.2);
-    for(const z of [-3.2,-.5,2.2])for(const x of [-3,3]){
-      box(2.35,.12,.68,wood,x,floor+.41,z);
-      box(2.35,.77,.12,wood,x,floor+.79,z+.39);
-    }
+    // 성당도 SEATS 기반 좌석 외의 중복 장의자를 제거한다.
   }else if(id==="temple"){
     // Multi-level temple eaves, deep red columns and prayer mats.
     for(const level of [0,1]){
@@ -132,8 +126,7 @@ export function buildGardenInterior(id: RoomId): GardenBuilding {
       cyl(.32,.32,5.1,wood,x,floor+2.55,z);
       box(.75,.22,.75,goldMat,x,floor+5.15,z);
     }
-    for(const x of [-3.4,3.4])for(const z of [-3,0,3])
-      box(1.2,.09,.95,trim,x,floor+.055,z);
+    // 불당에서도 인물의 하체를 가리는 추가 방석은 만들지 않는다.
   }else{
     // Meditation glass rotunda, broad canopy, skylight dome.
     cyl(7.2,7.2,.35,roofMat,0,floor+5.75,0,32,roof);
@@ -144,11 +137,7 @@ export function buildGardenInterior(id: RoomId): GardenBuilding {
       const x=Math.sin(angle)*5.45,z=Math.cos(angle)*5.45;
       box(.12,4.6,.12,wood,x,floor+2.6,z);
     }
-    for(let i=0;i<12;i++){
-      const angle=i*2*Math.PI/12;
-      const matPad=box(.85,.10,.65,trim,Math.sin(angle)*3.6,floor+.06,Math.cos(angle)*3.6);
-      matPad.rotation.y=angle;
-    }
+    // 명상룸의 추가 장식 방석도 실제 좌석과 겹치지 않게 생략한다.
   }
 
   // 기존 네 공간의 좌석 좌표와 동일한 곳에 시각적으로 확실한 벤치/쿠션 배치.
@@ -171,7 +160,7 @@ export function buildGardenInterior(id: RoomId): GardenBuilding {
       // 캐릭터는 -Z를 바라보므로 등받이는 반대쪽인 +Z에 둔다.
       const seatTop=.43,seatThickness=.11;
       box(.86,seatThickness,.57,wood,0,seatTop-seatThickness/2,0,node);
-      box(.90,.63,.10,wood,0,seatTop+.29,.31,node);
+      box(.90,.48,.09,wood,0,seatTop+.22,.33,node);
       for(const x of [-.32,.32])for(const z of [-.19,.19]){
         box(.09,seatTop-.06,.09,wood,x,(seatTop-.06)/2,z,node);
       }
