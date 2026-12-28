@@ -116,7 +116,14 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   if(selected)chooseSeat(selected);
  }
  function stand(){if(posture==='standing'||posture==='rising')return;if(posture==='sitting'||posture==='praying'||posture==='bowing')return;posture='rising';postureTime=0;play(chosenSeat?.floor?idleAction:riseAction,chosenSeat?.floor?1.3:.25);report()}
- function exit(){const id=roomAt(position);if(!id||!ready||!active)return;afterStanding(()=>travel(placeOf(id).door,id))}
+ function exit(){
+  if(!roomAt(position)||!ready||!active)return;
+  // 나갈 때에도 긴 길을 다시 걷지 않고 공간 선택 화면으로 돌아온다.
+  position={...START};route=[];index=0;moving=false;destination=null;
+  chosenSeat=null;targetSeat=null;turning=false;keys.clear();cursorRing.visible=false;
+  posture='standing';postureTime=0;pending=null;
+  report();
+ }
  const pause=()=>{moving=false;keys.clear();cursorRing.visible=false;report()};
  const resize=()=>{const b=canvas.getBoundingClientRect();if(b.width<1||b.height<1)return;renderer.setSize(b.width,b.height,false);camera.aspect=b.width/b.height;camera.updateProjectionMatrix()};const observer=new ResizeObserver(resize);observer.observe(canvas);resize();
  const raycaster=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0),hit=new T.Vector3();
