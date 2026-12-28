@@ -15,7 +15,7 @@ import { renderWalkPortraits } from "./walk-portraits";
 import {
   BACKGROUNDS, CLOSING_LINE, HAIR_SWATCHES, REVISIT_WALK, SIT_LINE, TOP_SWATCHES, TUTORIAL, nearLine,
   afterChoose, canGo, characterOf, counselorChoices, greeting, lineMs, nameOf,
-  type BackgroundId, type LookColors, type Swatch, type WalkPhase,
+  WALK_AGES, WALK_HAIR_STYLES, type BackgroundId, type LookColors, type Swatch, type WalkPhase,
   LISTEN_HINT, LISTEN_NOD_MS, LISTEN_PAUSE_MS, backchannel, joinPending,
 } from "./walk-flow";
 import { createWalkStage, type WalkHeads, type WalkStage } from "./walk-stage";
@@ -99,8 +99,8 @@ export default function WalkProto({ onExit, embedded = false, initialMe }: { onE
 
   const [me, setMe] = useState<AvatarId>(() => (initialMe && avatarOf(initialMe) ? initialMe : AVATARS[Math.floor(Math.random() * AVATARS.length)].id));
   const [walkPortraits, setWalkPortraits] = useState<Partial<Record<AvatarId, string>>>({});
-  useEffect(() => { setWalkPortraits(renderWalkPortraits()); }, []);
-  const [colors, setColors] = useState<LookColors>({ hair: null, top: null });
+  const [colors, setColors] = useState<LookColors>({ hair: null, top: null, age: 30, style: "default" });
+  useEffect(() => { setWalkPortraits(renderWalkPortraits(colors)); }, [colors]);
   const colorsRef = useRef(colors); colorsRef.current = colors;
   const [counselor, setCounselor] = useState<AvatarId | null>(null);
   const [bg, setBg] = useState<BackgroundId | null>(null);
@@ -450,6 +450,20 @@ export default function WalkProto({ onExit, embedded = false, initialMe }: { onE
                 </button>
               );
             })}
+          </div>
+          <div style={sx("display:flex; flex-direction:column; gap:6px")}>
+            <span style={sx("font-size:12px; font-weight:800; color:#4d6a5a")}>나이대</span>
+            <div style={sx("display:grid; grid-template-columns:repeat(5,1fr); gap:5px")}>
+              {WALK_AGES.map((age) => <button key={age} type="button" aria-pressed={colors.age === age} onClick={() => setColors(c => ({ ...c, age }))}
+                style={{...sx("cursor:pointer; padding:9px 0; border-radius:10px; font-size:12px; font-weight:800"), background:colors.age === age ? "#5f8a6e" : "#edf3ee", color:colors.age === age ? "#fff" : "#456251", border:"1px solid #cbded0"}}>{age}대</button>)}
+            </div>
+          </div>
+          <div style={sx("display:flex; flex-direction:column; gap:6px")}>
+            <span style={sx("font-size:12px; font-weight:800; color:#4d6a5a")}>헤어스타일</span>
+            <div style={sx("display:flex; gap:5px; flex-wrap:wrap")}>
+              {WALK_HAIR_STYLES.map((h) => <button key={h.id} type="button" aria-pressed={(colors.style ?? "default") === h.id} onClick={() => setColors(c => ({ ...c, style:h.id }))}
+                style={{...sx("cursor:pointer; padding:7px 10px; border-radius:999px; font-size:11px; font-weight:700"), background:(colors.style ?? "default") === h.id ? "#5f8a6e" : "#edf3ee", color:(colors.style ?? "default") === h.id ? "#fff" : "#456251", border:"1px solid #cbded0"}}>{h.label}</button>)}
+            </div>
           </div>
           <SwatchRow label="머리색" items={HAIR_SWATCHES} value={colors.hair} base={avatarOf(me)?.hair ?? "#3a2a22"} onPick={(id) => setColors((c) => ({ ...c, hair: id }))} />
           <SwatchRow label="옷 색" items={TOP_SWATCHES} value={colors.top} base={avatarOf(me)?.shirt ?? "#a9c2e8"} onPick={(id) => setColors((c) => ({ ...c, top: id }))} />
