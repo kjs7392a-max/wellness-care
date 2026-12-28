@@ -23,7 +23,7 @@ export default function Village({onClose,onList,onProfile,avatarId='haneul',acti
   <canvas ref={canvas} className={s.canvas} tabIndex={0} aria-label="공간을 선택하면 즉시 해당 장소로 이동합니다. 자리 번호를 선택하거나 자동 자리 선택을 누를 수 있습니다."/>
   <div className={s.shade}/>
   <VillageSound room={ready&&!failed?frame.room:null} active={active}/>
-  <header className={s.header}><button className={s.back} onClick={onClose} aria-label="마을 나가기">←</button><div className={s.brand}><span>마음정원</span><small>{frame.room?placeOf(frame.room).name+' · 자리를 선택하거나 자동으로 앉으세요':'나의 속도로 머무는 곳'}</small></div><div className={s.tools}>{onProfile&&<button onClick={()=>{stage.current?.pause();onProfile()}}>캐릭터</button>}<button onClick={onList} className={s.listButton}>목록</button><button onClick={showMap} aria-expanded={map}>지도</button></div></header>
+  <header className={s.header}><button className={s.back} onClick={onClose} aria-label="마을 나가기">←</button><div className={s.brand}><span>마음정원</span><small>{frame.room?placeOf(frame.room).name+' · 편안하게 머무르세요':'나의 속도로 머무는 곳'}</small></div><div className={s.tools}>{onProfile&&<button onClick={()=>{stage.current?.pause();onProfile()}}>캐릭터</button>}<button onClick={onList} className={s.listButton}>목록</button><button onClick={showMap} aria-expanded={map}>지도</button></div></header>
   <div className={s.worldLabels} aria-label="마을 건물">{PLACES.map(p=><button key={p.id} ref={el=>{labels.current[p.id]=el}} className={s.buildingLabel} disabled={!ready} onClick={()=>choose(p.id)} aria-label={p.name+' 입구로 이동'}><BuildingIcon id={p.id}/><span>{p.name}</span><small>↗</small></button>)}</div>
   {map&&<aside className={s.map} role="dialog" aria-label="마음정원 지도"><div className={s.panelHead}><b>오늘, 어디에 머물까요?</b><button onClick={()=>setMap(false)} aria-label="지도 닫기">×</button></div><svg viewBox="0 0 245 245" role="group" aria-label="네 공간과 현재 위치를 보여 주는 마을 지도"><rect width="245" height="245" rx="15" fill="#e6e8d8"/><ellipse cx="75" cy="177" rx="14" ry="18" fill="#a3b5a8"/><circle cx={mx(0)} cy={my(4)} r="18" fill="#d6d6bd"/>{EDGES.map(([a,b])=><line key={a+b} x1={mx(NODES[a].x)} y1={my(NODES[a].z)} x2={mx(NODES[b].x)} y2={my(NODES[b].z)} stroke="#bab69c" strokeWidth="5" strokeLinecap="round"/>)}{PLACES.map(p=><g key={p.id} role="button" tabIndex={0} aria-label={'지도에서 '+p.name+' 입구로 이동'} onClick={()=>choose(p.id)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose(p.id)}}} className={s.mapPlace}><circle cx={mx(p.position.x)} cy={my(p.position.z)} r="14" fill={frame.destination===p.id?'#7d8b64':'#f8f5e8'} stroke="#a9b295"/><text x={mx(p.position.x)} y={my(p.position.z)+3} textAnchor="middle" fill={frame.destination===p.id?'#fff8e8':'#48614c'}>{p.name}</text><path d={`M${mx(p.position.x)} ${my(p.position.z)+16}L${mx(p.door.x)} ${my(p.door.z)}`} stroke="#acaa91" strokeWidth="3"/></g>)}<circle cx={mx(frame.position.x)} cy={my(frame.position.z)} r="5" fill="#c69d52" stroke="#fff" strokeWidth="2"/><text x={mx(0)+9} y={my(34)+2} fill="#6d7a65">입구</text></svg><p>건물 이름을 누르면 해당 공간으로 바로 이동합니다.</p></aside>}
   {!ready&&!failed&&<section className={s.loading} role="status"><div className={s.loadingIcon}>⌂</div><h1>마음정원에 들어가고 있어요.</h1><p>건물과 정원의 3D 공간을 준비합니다.</p><div className={s.loadTrack}><i style={{width:`${load.done/load.total*100}%`}}/></div><small>{load.done} / {load.total}</small></section>}
@@ -39,15 +39,15 @@ export default function Village({onClose,onList,onProfile,avatarId='haneul',acti
        </div>
       </> : frame.posture==='seated' ?
       <><span>{placeOf(frame.room).name} · 편안하게 머무르세요.</span>
-       <button type="button" onClick={()=>stage.current?.stand()}>일어나기</button>
+       <button type="button" onClick={()=>setShowSeats(v=>!v)} aria-expanded={showSeats}>자리 변경</button>
        <button type="button" onClick={()=>{setShowSeats(false);stage.current?.exit()}}>나가기</button>
       </> : <span>{placeOf(frame.room).name} · 자리로 이동하고 있어요.</span>)
       : <span>머물고 싶은 공간을 선택하면 바로 이동합니다.</span>}
    </div>
-   {frame.room && showSeats && frame.posture==='standing' && !frame.moving && (
+   {frame.room && showSeats && frame.posture==='seated' && (
     <div style={{position:'absolute',bottom:110,left:12,right:12,zIndex:8,padding:12,borderRadius:16,background:'rgba(255,255,255,0.96)',boxShadow:'0 8px 24px #172c2240'}}>
       <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8,color:'#354e3f',fontWeight:700}}>
-       <span>앉을 자리 선택</span><button type="button" onClick={()=>setShowSeats(false)}>닫기</button>
+       <span>다른 자리 선택</span><button type="button" onClick={()=>setShowSeats(false)}>닫기</button>
       </div>
       <div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:8}}>
        {SEATS.filter(seat=>seat.room===frame.room).map(seat=>
@@ -58,7 +58,7 @@ export default function Village({onClose,onList,onProfile,avatarId='haneul',acti
     </div>
    )}
    {!frame.room && frame.posture==='standing'&&<nav className={[s.destinations,onWalk?s.withWalk:''].join(' ')} aria-label="머물 공간 선택">{PLACES.map(p=><button key={p.id} onClick={()=>choose(p.id)} aria-pressed={frame.destination===p.id} className={frame.destination===p.id?s.selected:''}><BuildingIcon id={p.id}/><span>{p.name}</span></button>)}{onWalk&&<button data-village-walk onClick={()=>{stage.current?.pause();onWalk()}} className={s.walk} aria-label="마음정원 — AI 상담사와 이야기하기"><WalkIcon/><span>마음정원</span></button>}</nav>}
-   <p className={s.help}>공간을 선택하면 바로 이동합니다. 도착 후 자리를 직접 고르거나 자동 선택하세요.</p>
+   <p className={s.help}>공간을 선택하면 바로 이동해 앉습니다. 원하면 자리 변경을 선택하세요.</p>
   </>}
  </main>;
 }
