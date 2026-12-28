@@ -53,7 +53,7 @@ const IMG = "/wellness/images";
 
 // 마음 산책을 기존 AI 채팅 입구에 연결한다. 3D 코드는 사용자가 열 때만 다운로드.
 const MindWalk = dynamic(() => import("./walk/WalkProto"), { ssr: false, loading: () => <div style={sx("position:absolute; inset:0; z-index:30; display:flex; align-items:center; justify-content:center; background:#e4ece6; color:#5f7f6e")}>AI 마음 산책을 준비하고 있어요…</div> });
-const GardenV3 = dynamic(() => import("@/app/garden-v3-preview/GardenV3Studio"), {
+const GardenV3 = dynamic(() => import("@/features/village/GardenOriginalNPC"), {
   ssr:false,
   loading:()=> <div role="status" style={sx("position:fixed; inset:0; z-index:1100; display:grid; place-items:center; background:#e4ece6; color:#315643; font-size:16px; font-weight:700")}>3D 마음정원을 불러오는 중…</div>
 });
