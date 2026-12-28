@@ -20,9 +20,16 @@ export interface LabelPoint{id:RoomId;x:number;y:number;visible:boolean;seat?:st
 export interface VillageStage{setViewFocus(focus:'avatar'|'altar'):void;resetView():void;templeAction(action:'bow'|'meditate'|'stop'):void;go(id:RoomId):void;visitLandmark(id:'pond'|'wish-stone'):void;tossCoin():void;pause():void;resume():void;setActive(on:boolean):void;canEnter(id:RoomId):boolean;enter(id:RoomId):void;sit(id:string):void;autoSeat():void;stand():void;exit():void;sitHere():void;manual(key:string,on:boolean):void;setAvatar(id:string):void;dispose():void}
 export interface VillageEvents{frame(value:VillageFrame):void;labels(value:LabelPoint[]):void;loading(done:number,total:number):void;ready():void;error():void}
 export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avatarId='haneul',opts:{pilotVillage?:boolean}={}):VillageStage{
- const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:opts.pilotVillage?'high-performance':'low-power'});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,opts.pilotVillage?2:1.5));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=opts.pilotVillage?1.12:.95;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+ const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:opts.pilotVillage?'high-performance':'low-power'});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,opts.pilotVillage?2:1.5));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=opts.pilotVillage?1.12:.95;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.setClearColor('#829aa0');
  const scene=new T.Scene();scene.background=new T.Color('#829aa0');scene.fog=new T.Fog('#829aa0',opts.pilotVillage?160:65,opts.pilotVillage?400:145);const camera=new T.PerspectiveCamera(opts.pilotVillage?54:48,1,.1,opts.pilotVillage?550:200);
- scene.add(new T.HemisphereLight('#e8e5d5','#3f5143',1.65));const sun=new T.DirectionalLight('#ffdfad',2.5);sun.position.set(-32,55,25);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-65,right:65,top:65,bottom:-65,near:1,far:150});sun.shadow.normalBias=.06;scene.add(sun,sun.target);
+ scene.add(new T.HemisphereLight('#e8e5d5','#3f5143',1.65));const sun=new T.DirectionalLight('#ffdfad',2.5);sun.position.set(-32,55,25);sun.castShadow=true;sun.shadow.mapSize.set(opts.pilotVillage?3072:2048,opts.pilotVillage?3072:2048);Object.assign(sun.shadow.camera,{left:-65,right:65,top:65,bottom:-65,near:1,far:150});sun.shadow.normalBias=opts.pilotVillage?.035:.06;sun.shadow.bias=-.00018;sun.shadow.radius=opts.pilotVillage?2.7:1;
+ scene.add(sun,sun.target);
+ if(opts.pilotVillage){
+   // Directional and ambient fill reveal wood grain, stone joints, and sculpted metal.
+   const bounce=new T.DirectionalLight('#c8d9da',.62);
+   bounce.position.set(25,18,-28);scene.add(bounce);
+   const horizon=new T.AmbientLight('#e9e1d0',.28);scene.add(horizon);
+ }
  // Preview only: enlarge the world *around* the existing-size characters.
  // This includes actual building meshes, interiors, paths, foliage and seat geometry.
  const villageScale=opts.pilotVillage?2.35:1;
