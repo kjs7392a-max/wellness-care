@@ -623,7 +623,7 @@ export function createWalkStage(canvas: HTMLCanvasElement, onFrame: (h: WalkHead
     shown = true;
     constructor(public avatar: AvatarId, colors?: LookColors) {
       this.key = lookKey(avatar, colors);
-      this.chibi = new Chibi(avatar, avatarOf(avatar)!, { hair: colors?.hair, top: colors?.top });
+      this.chibi = new Chibi(avatar, avatarOf(avatar)!, { hair: colors?.hair, top: colors?.top, age: colors?.age, style: colors?.style });
       this.chibi.speed = WALK_SPEED;
       this.holder.add(this.chibi.root); scene.add(this.holder);
     }
