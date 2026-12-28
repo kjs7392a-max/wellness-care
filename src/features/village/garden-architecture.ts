@@ -79,19 +79,27 @@ export function buildGardenInterior(id: RoomId): GardenBuilding {
 
   // 기존 네 공간의 좌석 좌표와 동일한 곳에 시각적으로 확실한 벤치/쿠션 배치.
   // 캐릭터가 자동 착석할 때 좌석이 그림상으로도 존재하도록 한다.
+  // 마을 바닥은 X/Z 2.35배, 높이는 1.18배 확장돼 있다.
+  // 의자만 역비율로 보정해야 실제 캐릭터(높이 약 1.2 세계단위)와 맞는다.
+  // 수치들은 *최종 월드 단위*로 작성한다.
+  const scaledFootprint=2.35, scaledHeight=1.18;
   for(const seat of SEATS.filter(s=>s.room===id)){
-    const node=new T.Group();node.position.set(seat.local.x,floor,seat.local.z);
-    // 좌석 카메라에서 캐릭터 얼굴과 좌석이 동시에 보이게 낮고 단단한 가구
+    const node=new T.Group();
+    node.position.set(seat.local.x,floor,seat.local.z);
+    node.scale.set(1/scaledFootprint,1/scaledHeight,1/scaledFootprint);
     root.add(node);
-    const relativeHip=Math.max(.35,seat.hipHeight-floor);
     if(seat.floor){
-      box(.95,.15,.88,wood,0,.07,0,node);
-      box(.72,.08,.72,trim,0,.17,0,node);
+      // 바닥 명상용 0.78m 쿠션. 사람 다리를 가리지 않도록 얕게 배치한다.
+      box(.85,.10,.74,wood,0,.05,0,node);
+      box(.77,.08,.68,trim,0,.13,0,node);
     }else{
-      box(1.20,.16,.72,wood,0,relativeHip-.12,0,node);
-      box(1.22,.88,.12,wood,0,relativeHip+.35,-.37,node);
-      for(const x of [-.45,.45])for(const z of [-.23,.23]){
-        box(.10,Math.max(.25,relativeHip-.2),.10,wood,x,(relativeHip-.2)/2,z,node);
+      // 캐릭터의 몸통 폭(~0.4m)과 앉은 골반 높이에 맞춘 0.86m 의자.
+      // 캐릭터는 -Z를 바라보므로 등받이는 반대쪽인 +Z에 둔다.
+      const seatTop=.43,seatThickness=.11;
+      box(.86,seatThickness,.57,wood,0,seatTop-seatThickness/2,0,node);
+      box(.90,.63,.10,wood,0,seatTop+.29,.31,node);
+      for(const x of [-.32,.32])for(const z of [-.19,.19]){
+        box(.09,seatTop-.06,.09,wood,x,(seatTop-.06)/2,z,node);
       }
     }
   }
