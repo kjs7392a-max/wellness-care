@@ -122,6 +122,27 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
 });
  const trees:[number,number][]=[[-12,28],[13,30],[-17,15],[19,14],[-38,-8],[-39,-29],[-26,-39],[-21,-49],[-2,-51],[9,-52],[27,-49],[36,-35],[44,-18],[43,5],[-36,8],[34,25]];
  const treePromise=Promise.all([asset('maple-gold'),asset('maple-red')]).then(models=>{
+  // Existing GLB foliage and trunk use separate materials, so seasons tint leaves only.
+  const season=koreanSeason(),palette={
+    spring:['#f2bac8','#ebd1d7','#e6b5c4','#f1e1d2'],
+    summer:['#477e45','#6ca056','#82b46b','#568e50'],
+    autumn:['#b64b25','#e39e3a','#a63921','#e4b85c'],
+    winter:['#e8ece9','#d6e3e0','#c6d8d4','#f4f5f0']
+  }[season];
+  let foliageIndex=0;
+  for(const model of models)model.traverse(n=>{
+    const mesh=n as T.Mesh;
+    if(!mesh.isMesh)return;
+    const seasonalMaterial=(original:T.Material)=>{
+      if(!original.name.includes('Autumn foliage'))return original;
+      const next=original.clone() as T.MeshStandardMaterial;
+      next.color.set(palette[foliageIndex++%palette.length]);
+      if(season==='winter'){next.transparent=true;next.opacity=.12;next.depthWrite=false}
+      materials.add(next);
+      return next;
+    };
+    mesh.material=Array.isArray(mesh.material)?mesh.material.map(seasonalMaterial):seasonalMaterial(mesh.material);
+  });
   for(let i=0;i<trees.length;i++){const root=models[i%2].clone(true),[x,z]=trees[i];root.position.set(x,height(x,z),z);root.rotation.y=i*1.73;root.scale.setScalar(opts.pilotVillage?.55+(i%3)*.08:.9+(i%3)*.12);worldRoot.add(root)}
   // The original sixteen trees looked sparse. A surrounding canopy creates depth,
   // while preserving walkable routes, the wishing pond, building yards and plazas.
