@@ -7,12 +7,12 @@ import {createGardenV3Residents} from "./garden-v3-residents";
 
 export type GardenRoom="temple"|"church"|"cathedral"|"meditation";
 const EXPAND=1.6;
-const SITES:{id:GardenRoom;name:string;x:number;z:number;yaw:number;scale:number}[]=[
+const SITES=([
  {id:"temple",name:"불당",x:-34,z:-19,yaw:-2.10,scale:.64},
  {id:"church",name:"교회",x:-13,z:-37,yaw:-2.81,scale:.59},
  {id:"cathedral",name:"성당",x:17,z:-36,yaw:2.71,scale:.56},
  {id:"meditation",name:"명상룸",x:36,z:-12,yaw:1.92,scale:.66},
-].map(site=>({...site,x:site.x*EXPAND,z:site.z*EXPAND}));
+] as {id:GardenRoom;name:string;x:number;z:number;yaw:number;scale:number}[]).map(site=>({...site,x:site.x*EXPAND,z:site.z*EXPAND}));
 const START=new T.Vector3(0,.08,29*EXPAND);
 const HOUSE_ASSET=(id:GardenRoom)=>"/wellness/v3/"+id+".glb";
 const PALETTE={sage:0x839a79,moss:0x56744f,forest:0x345c45,soil:0xbdb293,sand:0xd7c5a1,stone:0xccc8b8};
