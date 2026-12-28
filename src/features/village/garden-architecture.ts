@@ -6,6 +6,7 @@
  */
 import * as T from "three";
 import { SEATS, type RoomId } from "./navigation";
+import { addFourSpaceDetails } from "./garden-architecture-details";
 
 export interface GardenBuilding {
   root: T.Group;
@@ -58,8 +59,9 @@ export function buildGardenInterior(id: RoomId): GardenBuilding {
       for(const top of [-1.3,1.3])box(.1,.08,1.40,wood,side*(w/2-.18),floor+3.6+top,z);
     }
     // 지붕은 통째로 별도 그룹에 두어 실내에 들어오면 숨길 수 있다.
-    const panel=box(w+1.1,.26,d+1.0,roofMat,0,floor+height+.1,0,roof);
-    panel.castShadow=true;
+    // The V3 pitched roofs provide the exterior silhouette.
+    // A flat rooftop at this height obscures the gables and makes every
+    // building look like a box, so do not add that old slab.
   } else {
     // 명상룸: 넓은 원형 채광 공간과 바깥 풍경을 보는 유리벽
     cyl(6.5,6.5,.22,ground,0,floor-.11,0,48);
@@ -185,6 +187,8 @@ export function buildGardenInterior(id: RoomId): GardenBuilding {
     for(const x of [-4,4])cyl(.35,.40,2.7,wood,x,floor+1.35,-d/2+1.7);
     for(const x of [-3.6,3.6])box(.44,.75,.44,trim,x,floor+.5,-d/2+2.0);
   }
+  // Material-specific detail pass. Respect existing door and seat coordinates.
+  addFourSpaceDetails(id,root,roof,front,floor,w,d,height);
   // 천장 조명은 좌석의 전체적인 입체감에만 사용
   const light=new T.PointLight(0xffe8bc,id==="cathedral"?28:19,16,2);
   light.position.set(0,floor+height-1,0);root.add(light);
