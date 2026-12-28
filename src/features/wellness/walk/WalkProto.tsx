@@ -84,7 +84,7 @@ function startWind(ac: AudioContext, gain = 0.05): () => void {
 }
 
 /** embedded = 앱(마음 쉼터) 안에 띄울 때 — 앱 화면 틀을 채우고, 문 앞에서 나가면 onExit(마음 쉼터로) */
-export default function WalkProto({ onExit, embedded = false, initialMe, pilot2D = false }: { onExit?: () => void; embedded?: boolean; /** 마음 쉼터에서 고른 내 캐릭터 */ initialMe?: AvatarId | null; /** 테스트 전용 2.5D 캐릭터 */ pilot2D?: boolean } = {}) {
+export default function WalkProto({ onExit, embedded = false, initialMe, pilot2D = false, characterScale = 1 }: { onExit?: () => void; embedded?: boolean; /** 마음 쉼터에서 고른 내 캐릭터 */ initialMe?: AvatarId | null; /** 테스트 전용 2.5D 캐릭터 */ pilot2D?: boolean; /** 시험판에서만 바꿀 전신 크기 */ characterScale?: number } = {}) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageRef = useRef<WalkStage | null>(null);
   const coBubble = useRef<HTMLDivElement | null>(null);
@@ -225,7 +225,7 @@ export default function WalkProto({ onExit, embedded = false, initialMe, pilot2D
         placeFigure(meArtRef.current, h.meFoot, h.me);
         placeFigure(counselorArtRef.current, h.counselorFoot, h.counselor);
       }
-    }, { timeScale: speed, illustrated: pilot2D });
+    }, { timeScale: speed, illustrated: pilot2D, characterScale });
     stageRef.current = stage;
     stage.setMe(me, colorsRef.current);
     stage.toDoor();
