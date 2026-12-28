@@ -223,7 +223,7 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   afterStanding(start);
  }
  function tossCoin(){
-  if(landmark!=='pond'||moving||!ready||!!roomAt(position))return;
+  if(landmark!=='pond'||!ready||!!roomAt(position))return;
   coinCount+=1;
   // Visual ripple is animated in the existing render loop; no points or payments involved.
   rippleAge=0;
@@ -264,9 +264,9 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
  function draw(now:number){if(dead)return;const dt=Math.min((now-last)/1000,.06);last=now;if(active&&!document.hidden){let didMove=false;const before={...position};
   if(ready&&posture==='standing'&&keys.size){let x=0,z=0;if(keys.has('forward')){x+=Math.sin(yaw);z-=Math.cos(yaw)}if(keys.has('back')){x-=Math.sin(yaw);z+=Math.cos(yaw)}if(keys.has('left')){x-=Math.cos(yaw);z-=Math.sin(yaw)}if(keys.has('right')){x+=Math.cos(yaw);z+=Math.sin(yaw)}const length=Math.hypot(x,z);if(length){const next={x:position.x+x/length*dt*2.4,z:position.z+z/length*dt*2.4};if(freeFloor(next))position=next}}
   else if(ready&&posture==='standing'&&moving){while(index<route.length&&distance(position,route[index])<.06)index++;if(index>=route.length){moving=false;if(targetSeat)turning=true;if(landmarkTarget){landmark=landmarkTarget;landmarkTarget=null;report()}}else{const step=moveToward(position,route[index],dt,opts.pilotVillage?3.7:destination?9:4.5);position=step.point;if(step.done)index++}}
-  if(opts.pilotVillage&&!moving&&!roomAt(position)){
+  if(opts.pilotVillage&&!roomAt(position)){
     const nearPond=distance(position,{x:-6.6,z:11.4})<8.7;
-    const nearStone=distance(position,{x:5.7,z:6.2})<5.1;
+    const nearStone=distance(position,{x:5.7,z:6.2})<7.3;
     landmark=nearPond?'pond':nearStone?'wish-stone':null;
   }else if(opts.pilotVillage&&roomAt(position)){landmark=null}
   didMove=distance(before,position)>.0001;const groundY=floorHeight(position)*villageHeightScale;const seatLift=chosenSeat&&opts.pilotVillage?(chosenSeat.floor?.10:.18):0;person.position.set(position.x*villageScale,groundY+.02+seatLift,position.z*villageScale);if(didMove)person.rotation.y=Math.atan2(position.x-before.x,position.z-before.z);
