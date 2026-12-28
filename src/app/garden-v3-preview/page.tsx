@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import GardenOriginalNPC from "@/features/village/GardenOriginalNPC";
+import GardenV3Studio from "./GardenV3Studio";
 
-export const metadata:Metadata={
- title:"마음정원 · NPC 마을",
- description:"가상 주민들이 산책하는 기존 마음정원 마을",
- robots:{index:false,follow:false}
+export const metadata: Metadata={
+  title:"마음정원 V3 · 전문 3D 제작 시험판",
+  description:"Blender에서 모델링한 네 공간과 리깅 캐릭터 애니메이션의 독립적인 시험판",
+  robots:{index:false,follow:false},
 };
-export default function Page(){return <GardenOriginalNPC/>;}
+export default function Page(){return <GardenV3Studio/>;}
