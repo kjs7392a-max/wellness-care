@@ -11,7 +11,6 @@ import {freeFloor,freePath,cursorSeat,cursorPath} from './free-navigation';
 import {floorPose} from './pose';
 import {templePose} from './temple-pose';
 import {ritualFor,templeRitual} from './temple-ritual';
-import {FULL_PROSTRATION_SECONDS,fullProstrationAt} from './temple-full-prostration';
 import {destinationPath} from './destination-path';
 import {dragOrbit,orbitOffset} from './camera-orbit';
 import {SEATS,seatOf,roomAt,floorHeight,interiorEntry,toWorld,OUTDOOR_EDGES,type Seat,PLACES,START,NODES,EDGES,pathBetween,closestEdge,walkable,nearbyRoom,moveToward,distance,avatarModel,placeOf,type Point,type RoomId} from './navigation';
@@ -307,27 +306,21 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
     const nearStone=distance(position,{x:5.7,z:6.2})<7.3;
     landmark=nearPond?'pond':nearStone?'wish-stone':null;
   }else if(opts.pilotVillage&&roomAt(position)){landmark=null}
-  // Use one animation clock for the body pose, placement and camera.
-  // Previously only the tiny body joints moved while the camera stayed distant.
-  let activeBow:ReturnType<typeof fullProstrationAt>|undefined;
+  // PR #9 original temple interaction: one uncomplicated 3.5 second bow.
+  // Do not run the later 10.6 second full-prostration timeline.
+  let originalBow=0;
   if(opts.pilotVillage&&roomAt(position)==='temple'&&posture==='seated'&&templeActivity==='bowing'){
     templeActivityTime+=dt;
-    activeBow=fullProstrationAt(templeActivityTime);
-    if(activeBow.done){templeActivity=null;templeActivityTime=0;activeBow=undefined;report()}
+    const phase=Math.min(1,templeActivityTime/3.5);
+    originalBow=Math.sin(Math.PI*phase)**2;
+    if(phase>=1){templeActivity=null;templeActivityTime=0;report()}
   }
   didMove=distance(before,position)>.0001;
   const groundY=floorHeight(position)*villageHeightScale;
   const seatLift=chosenSeat&&opts.pilotVillage?(chosenSeat.floor?.10:.18):0;
   if(didMove)person.rotation.y=Math.atan2(position.x-before.x,position.z-before.z);
-  // The ritual is performed on the mat in front of the altar:
-  // rise fully before kneeling, then lower the whole body toward floor level.
-  const bowLift=activeBow?(.28*activeBow.standing-.20*activeBow.kneeling-.06*activeBow.prostrate):0;
-  const bowForward=activeBow?.prostrate ? .22*activeBow.prostrate : 0;
-  person.position.set(
-    position.x*villageScale+Math.sin(person.rotation.y)*bowForward,
-    groundY+.02+seatLift+bowLift,
-    position.z*villageScale+Math.cos(person.rotation.y)*bowForward
-  );
+  // The original bow does not alter the person's world-space walking position.
+  person.position.set(position.x*villageScale,groundY+.02+seatLift,position.z*villageScale);
   if(turning&&targetSeat&&posture==='standing'){
    const delta=T.MathUtils.euclideanModulo(targetSeat.yaw-person.rotation.y+Math.PI,Math.PI*2)-Math.PI;person.rotation.y+=delta*Math.min(1,dt*7);
    if(Math.abs(delta)<.035){person.rotation.y=targetSeat.yaw;chosenSeat=targetSeat;targetSeat=null;turning=false;posture=(!opts.pilotVillage&&ritualFor(roomAt(position)))?'praying':'sitting';postureTime=0;play(posture==='praying'?idleAction:chosenSeat.floor?seatedAction:sitAction,posture==='praying'?.25:chosenSeat.floor?1.6:.25);report()}
@@ -338,9 +331,9 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   if(ripple.visible){const progress=rippleAge/1.35;ripple.scale.setScalar(.5+progress*3);rippleMat.opacity=(1-progress)*.68}
   residents?.update(dt,position);
   if(gardenCharacter){
-    gardenCharacter.pose.fullProstration=activeBow;
+    gardenCharacter.pose.fullProstration=undefined;
     gardenCharacter.pose.walking=didMove&&posture==='standing';
-    gardenCharacter.pose.seated=posture!=='standing'&&posture!=='rising'&&!(activeBow&&activeBow.standing>.12);
+    gardenCharacter.pose.seated=posture!=='standing'&&posture!=='rising';
     gardenCharacter.pose.floor=!!chosenSeat?.floor;
     gardenCharacter.pose.talking=false;
     gardenCharacter.update(dt);
@@ -348,9 +341,14 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   if(avatar){
     avatar.rotation.x=0;
     avatar.position.set(0,0,0);
-    if(opts.pilotVillage&&roomAt(position)==='temple'&&posture==='seated'&&templeActivity==='meditating'){
-      templeActivityTime+=dt;
-      avatar.rotation.x=Math.sin(templeActivityTime*.85)*.018;
+    if(opts.pilotVillage&&roomAt(position)==='temple'&&posture==='seated'){
+      if(templeActivity==='bowing'){
+        avatar.rotation.x=originalBow*.88;
+        avatar.position.y=-originalBow*.035;
+      }else if(templeActivity==='meditating'){
+        templeActivityTime+=dt;
+        avatar.rotation.x=Math.sin(templeActivityTime*.85)*.018;
+      }
     }
     avatar.updateWorldMatrix(true,true);
   }
