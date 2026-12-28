@@ -55,6 +55,21 @@ export default function Village({onClose,onList,onProfile,avatarId='haneul',acti
       </> : <span>{placeOf(frame.room).name} · 자리로 이동하고 있어요.</span>)
       : frame.landmark==='pond' ? <><span>소원 연못 · 잠시 마음을 쉬어가세요.</span><button type="button" onClick={()=>stage.current?.tossCoin()}>🪙 동전 던지기</button><span>던진 동전 {frame.coinCount}개 · 실제 결제 없이 마음만 담아요.</span></> : frame.landmark==='wish-stone' ? <><span>소원 비석 · 바라는 마음을 떠올려 보세요.</span><button type="button" onClick={()=>setWishMade(true)}>{wishMade?'소원을 마음에 담았어요':'소원 빌기'}</button></> : <span>{pilotVillage?'교회·성당·불당·명상룸으로 걸어가는 길에서 정원을 둘러보세요.':'건물이나 정원의 명소를 골라 걸어가 보세요.'}</span>}
    </div>
+   {pilotVillage && !!frame.room && !frame.moving && (
+    <div role="group" aria-label="실내 카메라 방향 조작" style={{
+      position:'absolute',top:105,right:16,zIndex:8,
+      display:'flex',flexDirection:'column',gap:6,padding:'10px 12px',
+      background:'rgba(249,247,237,.92)',color:'#354e3f',borderRadius:14,
+      border:'1px solid #c9d0be',boxShadow:'0 4px 18px #233b3026'
+    }}>
+      <span style={{fontSize:11,fontWeight:700}}>마우스 드래그로 좌우 360° · 상하 보기</span>
+      <span style={{fontSize:11}}>휠로 확대·축소</span>
+      {frame.room==='temple'&&<button type="button" onClick={()=>stage.current?.setViewFocus('altar')}
+        style={{padding:'7px 11px',border:'1px solid #bbc7b5',borderRadius:9,background:'#ebeee4',color:'#35543c',cursor:'pointer'}}>불상 정면 보기</button>}
+      <button type="button" onClick={()=>stage.current?.resetView()}
+        style={{padding:'7px 11px',border:'1px solid #bbc7b5',borderRadius:9,background:'#f7f4e8',color:'#35543c',cursor:'pointer'}}>인물 중심으로 시점 초기화</button>
+    </div>
+   )}
    {pilotVillage && !frame.room && frame.landmark && (
     <aside aria-label="지나가는 정원의 풍경" style={{
       position:'absolute',left:16,top:105,zIndex:6,
