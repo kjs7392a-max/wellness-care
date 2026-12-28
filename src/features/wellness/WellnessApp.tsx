@@ -53,7 +53,7 @@ const IMG = "/wellness/images";
 
 // 마음 산책을 기존 AI 채팅 입구에 연결한다. 3D 코드는 사용자가 열 때만 다운로드.
 const MindWalk = dynamic(() => import("./walk/WalkProto"), { ssr: false, loading: () => <div style={sx("position:absolute; inset:0; z-index:30; display:flex; align-items:center; justify-content:center; background:#e4ece6; color:#5f7f6e")}>AI 마음 산책을 준비하고 있어요…</div> });
-const GardenV3 = dynamic(() => import("@/features/village/GardenOriginalNPC"), {
+const GardenV2 = dynamic(() => import("@/features/village/GardenOriginalNPC"), {
   ssr:false,
   loading:()=> <div role="status" style={sx("position:fixed; inset:0; z-index:1100; display:grid; place-items:center; background:#e4ece6; color:#315643; font-size:16px; font-weight:700")}>3D 마음정원을 불러오는 중…</div>
 });
@@ -662,7 +662,7 @@ export default function WellnessApp() {
           {s.sheet === "personaResult" && renderPersonaResult()}
           {s.sheet === "directing" && renderDirectingSheet()}
           {s.sheet === "space" && <SpaceSheet onClose={() => patch({ sheet: null })} who={{ guest: s.guest, loginId: s.loginId }} />}
-           {s.sheet === "garden3d" && <GardenV3 onClose={() => patch({sheet:null})}/>}
+           {s.sheet === "garden3d" && <GardenV2 onClose={() => patch({sheet:null})}/>}
            {s.sheet === "walk" && <MindWalk embedded fastConsult onExit={() => patch({ sheet: null })} />}
         </div>
       </div>
@@ -1008,7 +1008,7 @@ export default function WellnessApp() {
               🚫 다시 가로 두 칸으로 되돌리지 말 것(가드). */}
           <div style={sx("display:flex; flex-direction:column; gap:10px")}>
             {[
-              { id: "garden3d", emoji: "🌳", label: "마음정원", hint: "3D 정원 산책 · 움직이는 주민 · 불당·교회·성당·명상룸", go: () => patch({ sheet: "garden3d" }) },
+              { id: "garden3d", emoji: "🌳", label: "마음정원 V2", hint: "NPC 주민들과 함께 산책 · 불당에서 절하기", go: () => patch({ sheet: "garden3d" }) },
               { id: "talk", emoji: "💬", label: "AI 마음 산책", hint: "AI 상담사와 걸으며 편하게 대화하기", go: () => patch({ sheet: "walk" }) },
               { id: "card", emoji: "🎨", label: "오늘의 마음카드", hint: "그림 속 장면으로 마음을 돌아보고 나에게 맞는 쉼 찾기", go: () => patch({ sheet: "picture" }) },
               // 2026-11-08 사용자 지시: 불당·교회·성당·명상룸 영상 공간 — 「마음 쉼터」(SpaceSheet.tsx · 규칙 space.ts).
