@@ -312,8 +312,8 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   let activeBow:ReturnType<typeof fullProstrationAt>|undefined;
   if(opts.pilotVillage&&roomAt(position)==='temple'&&posture==='seated'&&templeActivity==='bowing'){
     templeActivityTime+=dt;
-    // Original-style short standing torso bow instead of a long prostration.
-    if(templeActivityTime>=2.6){templeActivity=null;templeActivityTime=0;report()}
+    activeBow=fullProstrationAt(templeActivityTime);
+    if(activeBow.done){templeActivity=null;templeActivityTime=0;activeBow=undefined;report()}
   }
   didMove=distance(before,position)>.0001;
   const groundY=floorHeight(position)*villageHeightScale;
@@ -339,8 +339,6 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   residents?.update(dt,position);
   if(gardenCharacter){
     gardenCharacter.pose.fullProstration=activeBow;
-    const simpleBow=opts.pilotVillage&&templeActivity==='bowing'&&roomAt(position)==='temple'&&posture==='seated';
-    gardenCharacter.pose.simpleBow=simpleBow?Math.sin(Math.PI*Math.min(1,templeActivityTime/2.6))**2:0;
     gardenCharacter.pose.walking=didMove&&posture==='standing';
     gardenCharacter.pose.seated=posture!=='standing'&&posture!=='rising'&&!(activeBow&&activeBow.standing>.12);
     gardenCharacter.pose.floor=!!chosenSeat?.floor;
