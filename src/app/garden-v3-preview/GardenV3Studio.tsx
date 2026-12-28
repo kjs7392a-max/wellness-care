@@ -158,7 +158,7 @@ function createScene(
       // The view must actually show the knees, head and both hands; a room-wide
       // shot makes even a correct motion essentially invisible.
       controls.target.set(actor.position.x,1.05,actor.position.z-.25);
-      camera.position.set(actor.position.x+3.6,2.9,actor.position.z+5.2);
+      camera.position.set(actor.position.x+3.0,3.2,actor.position.z+4.7);
       controls.update();
       action.stop();action.reset();action.setEffectiveWeight(1);
       // One clear bow per click: no multi-step ritual controls or repeated loops.
@@ -208,19 +208,20 @@ export default function GardenV3Studio(){
   const [showRoof,setShowRoof]=useState(false);
   const [lastAction,setLastAction]=useState("");
   const [bowing,setBowing]=useState(false);
+  const [bowCount,setBowCount]=useState(0);
   useEffect(()=>{
     const target=canvas.current;
     if(!target||!space)return;
     let live=true;
     const pieces=new Set<string>();
-    setLoading(true);setError(null);setLoaded([]);setLastAction("");setBowing(false);
+    setLoading(true);setError(null);setLoaded([]);setLastAction("");setBowing(false);setBowCount(0);
     try{
       stage.current=createScene(target,space,piece=>{
         if(!live)return;
         pieces.add(piece);
         setLoaded([...pieces]);
         if(pieces.size>=2)setLoading(false);
-      },message=>{if(live){setError(message);setLoading(false)}},()=>{if(live){setBowing(false);setLastAction("절을 마쳤습니다. 다시 절할 수 있습니다.")}});
+      },message=>{if(live){setError(message);setLoading(false)}},()=>{if(live){setBowing(false);setBowCount(n=>n+1);setLastAction("절을 마쳤습니다. 다시 절할 수 있습니다.")}});
     }catch(e){setError(String(e));setLoading(false)}
     return()=>{live=false;stage.current?.dispose();stage.current=null};
   },[space]);
@@ -249,13 +250,19 @@ export default function GardenV3Studio(){
         <button onClick={()=>{const next=!showRoof;setShowRoof(next);stage.current?.exterior(next)}} style={{border:"1px solid #bdc7b9",background:"white",borderRadius:10,padding:10,cursor:"pointer",color:"#294532"}}>{showRoof?"실내 보기":"건물 외관 보기"}</button>
         <button onClick={()=>stage.current?.reset()} style={{border:"1px solid #bdc7b9",background:"white",borderRadius:10,padding:10,cursor:"pointer",color:"#294532"}}>카메라 초기화</button>
       </div>
-      {space==="temple"&&<button disabled={loading||bowing||!!error} onClick={bow} style={{width:"100%",marginTop:10,padding:"13px 12px",border:0,background:"#496d53",borderRadius:11,color:"white",fontWeight:700,fontSize:14,cursor:loading||bowing?"default":"pointer",opacity:(loading||bowing)?0.7:1}}>{bowing?"절하는 중…":"🙏 절하기"}</button>}
+      {space==="temple"&&<div style={{marginTop:10,background:"#e7f0df",borderRadius:10,padding:9,fontSize:12,color:"#3c6045"}}>불상 앞에 서서 절할 수 있습니다. 절한 횟수: {bowCount}회</div>}
       {space==="meditation"&&<div style={{fontSize:12,marginTop:10,color:"#537264"}}>명상 공간 3D 모델을 360도 둘러볼 수 있습니다.</div>}
       <p aria-live="polite" style={{fontSize:11,lineHeight:1.7,color:error?"#a83731":"#60796b",marginBottom:0}}>
         {error??(loading?"3D 모델을 불러오는 중…":lastAction||"모델 로딩 완료 · 마우스로 자유롭게 둘러보세요.")}
       </p>
       <small style={{display:"block",fontSize:10,color:"#718678",marginTop:5}}>{loaded.join(" / ")}</small>
     </aside>
+    {space==="temple"&&<div style={{position:"absolute",bottom:36,left:"50%",transform:"translateX(-50%)",width:"min(330px,calc(100vw - 32px))",zIndex:30,display:"flex",flexDirection:"column",alignItems:"center",gap:7}}>
+      <button type="button" disabled={loading||bowing||!!error} onClick={bow} style={{width:"100%",padding:"15px 18px",border:"2px solid #ecf2e8",background:"#476d4f",borderRadius:18,color:"white",fontWeight:800,fontSize:18,boxShadow:"0 8px 28px #173b2566",cursor:loading||bowing?"default":"pointer",opacity:(loading||bowing)?0.75:1}}>
+        {bowing?"🙏 절하는 중…":loading?"캐릭터 불러오는 중…":"🙏 절하기"}
+      </button>
+      <span style={{borderRadius:20,background:"rgba(248,247,238,.96)",color:"#3b6148",fontSize:12,padding:"5px 12px",boxShadow:"0 3px 16px #102d1822"}}>{bowing?"정면 카메라로 절 동작을 보여줍니다.":bowCount?bowCount+"회 절했습니다 · 다시 절할 수 있습니다.":"버튼을 누르면 캐릭터가 한 번 절합니다."}</span>
+    </div>}
     <div style={{position:"absolute",bottom:14,right:16,background:"rgba(248,248,240,.92)",borderRadius:12,padding:"9px 12px",fontSize:11,pointerEvents:"none"}}>드래그로 둘러보기 · 휠로 확대·축소</div>
   </main>;
 }
