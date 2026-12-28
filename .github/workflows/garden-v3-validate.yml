@@ -1,0 +1,19 @@
+name: Validate Mind Garden V3 Blender files and website
+on:
+  push:
+    branches: [feature/garden-v3-blender-assets]
+    paths:
+      - 'tools/garden_v3/validate_glb.py'
+      - '.github/workflows/garden-v3-validate.yml'
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python3 tools/garden_v3/validate_glb.py
+      - run: npm ci
+      - run: npm run build
