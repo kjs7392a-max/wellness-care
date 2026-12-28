@@ -10,7 +10,8 @@ import { sx } from "../sx";
 import { RISK_REPLY, riskLevel } from "../risk";
 import { REPLY_UNAVAILABLE, normalizeReply } from "../short-reply";
 import { HISTORY_LIMIT, type Turn } from "../chat-store";
-import { AVATARS, avatarOf, avatarSrc, type AvatarId } from "../space-avatars";
+import { AVATARS, avatarOf, type AvatarId } from "../space-avatars";
+import { renderWalkPortraits } from "./walk-portraits";
 import {
   BACKGROUNDS, CLOSING_LINE, HAIR_SWATCHES, REVISIT_WALK, SIT_LINE, TOP_SWATCHES, TUTORIAL, nearLine,
   afterChoose, canGo, characterOf, counselorChoices, greeting, lineMs, nameOf,
@@ -97,6 +98,8 @@ export default function WalkProto({ onExit, embedded = false, initialMe }: { onE
   }, []);
 
   const [me, setMe] = useState<AvatarId>(() => (initialMe && avatarOf(initialMe) ? initialMe : AVATARS[Math.floor(Math.random() * AVATARS.length)].id));
+  const [walkPortraits, setWalkPortraits] = useState<Partial<Record<AvatarId, string>>>({});
+  useEffect(() => { setWalkPortraits(renderWalkPortraits()); }, []);
   const [colors, setColors] = useState<LookColors>({ hair: null, top: null });
   const colorsRef = useRef(colors); colorsRef.current = colors;
   const [counselor, setCounselor] = useState<AvatarId | null>(null);
@@ -440,7 +443,9 @@ export default function WalkProto({ onExit, embedded = false, initialMe }: { onE
                 <button key={a.id} type="button" onClick={() => setMe(a.id)} aria-pressed={on} aria-label={`내 모습 ${a.name} · ${a.hint}`}
                   style={{ ...sx("cursor:pointer; flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; gap:3px; padding:5px 0; border-radius:12px; border:1.5px solid transparent; background:transparent"), borderColor: on ? "#5f8a6e" : "transparent", background: on ? "#eef5ef" : "transparent" }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={avatarSrc(a.id)} alt="" width={40} height={40} style={sx("border-radius:50%; object-fit:cover")} />
+                  {walkPortraits[a.id]
+                     ? <img src={walkPortraits[a.id]} alt="" width={40} height={40} style={sx("border-radius:50%; object-fit:cover")} />
+                     : <span aria-hidden style={sx("width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:#dce8df; color:#496c57; font-weight:800")}>{a.name.slice(0,1)}</span>}
                   <span style={sx("font-size:11px; font-weight:700; color:#4d6a5a")}>{a.name}</span>
                 </button>
               );
@@ -485,7 +490,9 @@ export default function WalkProto({ onExit, embedded = false, initialMe }: { onE
                 <button key={id} type="button" onClick={() => void pick(id)} aria-label={`${a.name} · ${a.hint}`}
                   style={sx("cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:4px; padding:8px 4px; border-radius:14px; border:1.5px solid #dde6df; background:#f7faf7")}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={avatarSrc(id)} alt="" width={52} height={52} style={sx("border-radius:50%; object-fit:cover")} />
+                  {walkPortraits[id]
+                     ? <img src={walkPortraits[id]} alt="" width={52} height={52} style={sx("border-radius:50%; object-fit:cover")} />
+                     : <span aria-hidden style={sx("width:52px; height:52px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:#dce8df; color:#496c57; font-weight:800")}>{a.name.slice(0,1)}</span>}
                   <span style={sx(`font-size:13px; font-weight:800; color:${INK}`)}>{a.name}</span>
                   <span style={sx("font-size:10.5px; color:#8aa596")}>{a.hint}</span>
                 </button>
