@@ -14,9 +14,9 @@ import {ritualFor,templeRitual} from './temple-ritual';
 import {destinationPath} from './destination-path';
 import {dragOrbit,orbitOffset} from './camera-orbit';
 import {SEATS,seatOf,roomAt,floorHeight,interiorEntry,toWorld,OUTDOOR_EDGES,type Seat,PLACES,START,NODES,EDGES,pathBetween,closestEdge,walkable,nearbyRoom,moveToward,distance,avatarModel,placeOf,type Point,type RoomId} from './navigation';
-export interface VillageFrame{position:Point;moving:boolean;near:RoomId|null;destination:RoomId|null;remaining:number;room:RoomId|null;seat:string|null;posture:'standing'|'praying'|'bowing'|'sitting'|'seated'|'rising';landmark:'pond'|'wish-stone'|null;coinCount:number}
+export interface VillageFrame{position:Point;moving:boolean;near:RoomId|null;destination:RoomId|null;remaining:number;room:RoomId|null;seat:string|null;posture:'standing'|'praying'|'bowing'|'sitting'|'seated'|'rising';landmark:'pond'|'wish-stone'|null;coinCount:number;templeActivity:'bowing'|'meditating'|null}
 export interface LabelPoint{id:RoomId;x:number;y:number;visible:boolean;seat?:string}
-export interface VillageStage{go(id:RoomId):void;visitLandmark(id:'pond'|'wish-stone'):void;tossCoin():void;pause():void;resume():void;setActive(on:boolean):void;canEnter(id:RoomId):boolean;enter(id:RoomId):void;sit(id:string):void;autoSeat():void;stand():void;exit():void;sitHere():void;manual(key:string,on:boolean):void;setAvatar(id:string):void;dispose():void}
+export interface VillageStage{templeAction(action:'bow'|'meditate'|'stop'):void;go(id:RoomId):void;visitLandmark(id:'pond'|'wish-stone'):void;tossCoin():void;pause():void;resume():void;setActive(on:boolean):void;canEnter(id:RoomId):boolean;enter(id:RoomId):void;sit(id:string):void;autoSeat():void;stand():void;exit():void;sitHere():void;manual(key:string,on:boolean):void;setAvatar(id:string):void;dispose():void}
 export interface VillageEvents{frame(value:VillageFrame):void;labels(value:LabelPoint[]):void;loading(done:number,total:number):void;ready():void;error():void}
 export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avatarId='haneul',opts:{pilotVillage?:boolean}={}):VillageStage{
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.95;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
@@ -161,13 +161,15 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
  Promise.all([...buildingPromises,treePromise,lampPromise,gatePromise,setAvatar(avatarId,true)]).then(()=>{if(!dead){ready=true;events.ready()}}).catch(()=>{if(!dead)events.error()});
  let position:Point={...START},route:Point[]=[],index=0,moving=false,destination:RoomId|null=null,frame=0,last=performance.now(),lastReport=0,yaw=0,tilt=.42,zoom=7.3,dragging=false,didDrag=false,downX=0,downY=0,lastX=0,lastY=0;
  let landmark:'pond'|'wish-stone'|null=null,landmarkTarget:'pond'|'wish-stone'|null=null,coinCount=0;
+ let templeActivity:VillageFrame['templeActivity']=null,templeActivityTime=0;
  const keys=new Set<string>();
  const remaining=()=>{let result=0,from=position;for(let i=index;i<route.length;i++){result+=distance(from,route[i]);from=route[i]}return result};
- const report=()=>events.frame({position:{...position},moving,near:nearbyRoom(position),destination,remaining:remaining(),room:roomAt(position),seat:chosenSeat?.id??targetSeat?.id??null,posture,landmark,coinCount});
+ const report=()=>events.frame({position:{...position},moving,near:nearbyRoom(position),destination,remaining:remaining(),room:roomAt(position),seat:chosenSeat?.id??targetSeat?.id??null,posture,landmark,coinCount,templeActivity});
  function play(action:T.AnimationAction|null,fade=.25){if(!action)return;for(const a of [walkAction,idleAction,sitAction,seatedAction,riseAction])if(a&&a!==action)a.fadeOut(fade);action.reset().fadeIn(fade).play()}
  function afterStanding(task:()=>void){if(posture==='standing'){task();return}pending=task;stand()}
  function travel(target:Point,id:RoomId|null,seat:Seat|null=null,followRoad=false){destination=id;route=followRoad&&id?destinationPath(position,id):freePath(position,target);index=0;moving=route.length>0;targetSeat=seat;turning=false;keys.clear();report()}
  function go(id:RoomId){
+  templeActivity=null;templeActivityTime=0;
   if(!ready||!active)return;
   landmark=null;landmarkTarget=null;
   // 공간 이름만 선택하면 캐릭터가 직접 길을 따라 걷는다.
@@ -192,6 +194,7 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
  function sitHere(){if(!ready||!active)return;const seat=cursorSeat(position);if(seat)chooseSeat(seat)}
  function chooseSeat(seat:Seat){afterStanding(()=>{const path=cursorPath(position,seat);if(!path.length)return;destination=roomAt(seat.point);route=path;index=0;moving=true;targetSeat=seat;turning=false;keys.clear();cursorRing.position.set(seat.point.x,seat.number?seat.hipHeight-.13:floorHeight(seat.point)+.035,seat.point.z);cursorRing.visible=false;report()})}
  function sit(id:string){
+  templeActivity=null;templeActivityTime=0;
   const seat=seatOf(id);if(!ready||!active||!seat||roomAt(position)!==seat.room)return;
   position={...seat.point};route=[];index=0;moving=false;destination=seat.room;
   chosenSeat=seat;targetSeat=null;turning=false;keys.clear();cursorRing.visible=false;
@@ -208,7 +211,15 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   const selected=available.sort((a,b)=>distance(position,a.approach)-distance(position,b.approach))[0];
   if(selected)chooseSeat(selected);
  }
- function stand(){if(posture==='standing'||posture==='rising')return;if(posture==='sitting'||posture==='praying'||posture==='bowing')return;posture='rising';postureTime=0;play(chosenSeat?.floor?idleAction:riseAction,chosenSeat?.floor?1.3:.25);report()}
+ function templeAction(action:'bow'|'meditate'|'stop'){
+  if(!opts.pilotVillage||!ready||!active||roomAt(position)!=='temple'||!chosenSeat||moving||posture!=='seated')return;
+  if(action==='stop'){templeActivity=null;templeActivityTime=0}
+  else if(action==='bow'){templeActivity='bowing';templeActivityTime=0}
+  else {templeActivity='meditating';templeActivityTime=0}
+  report();
+ }
+ function stand(){
+  templeActivity=null;templeActivityTime=0;if(posture==='standing'||posture==='rising')return;if(posture==='sitting'||posture==='praying'||posture==='bowing')return;posture='rising';postureTime=0;play(chosenSeat?.floor?idleAction:riseAction,chosenSeat?.floor?1.3:.25);report()}
  function visitLandmark(id:'pond'|'wish-stone'){
   if(!ready||!active)return;
   const target=id==='pond'?(opts.pilotVillage?{x:-2.4,z:11.4}:{x:-6.4,z:14.4}):(opts.pilotVillage?{x:3.5,z:6.2}:{x:5.8,z:7.8});
@@ -230,6 +241,7 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   report();
  }
  function exit(){
+  templeActivity=null;templeActivityTime=0;
   if(!roomAt(position)||!ready||!active)return;
   landmark=null;landmarkTarget=null;
   // 나갈 때에도 긴 길을 다시 걷지 않고 공간 선택 화면으로 돌아온다.
@@ -272,7 +284,7 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   didMove=distance(before,position)>.0001;const groundY=floorHeight(position)*villageHeightScale;const seatLift=chosenSeat&&opts.pilotVillage?(chosenSeat.floor?.10:.18):0;person.position.set(position.x*villageScale,groundY+.02+seatLift,position.z*villageScale);if(didMove)person.rotation.y=Math.atan2(position.x-before.x,position.z-before.z);
   if(turning&&targetSeat&&posture==='standing'){
    const delta=T.MathUtils.euclideanModulo(targetSeat.yaw-person.rotation.y+Math.PI,Math.PI*2)-Math.PI;person.rotation.y+=delta*Math.min(1,dt*7);
-   if(Math.abs(delta)<.035){person.rotation.y=targetSeat.yaw;chosenSeat=targetSeat;targetSeat=null;turning=false;posture=ritualFor(roomAt(position))?'praying':'sitting';postureTime=0;play(posture==='praying'?idleAction:chosenSeat.floor?seatedAction:sitAction,posture==='praying'?.25:chosenSeat.floor?1.6:.25);report()}
+   if(Math.abs(delta)<.035){person.rotation.y=targetSeat.yaw;chosenSeat=targetSeat;targetSeat=null;turning=false;posture=(!opts.pilotVillage&&ritualFor(roomAt(position)))?'praying':'sitting';postureTime=0;play(posture==='praying'?idleAction:chosenSeat.floor?seatedAction:sitAction,posture==='praying'?.25:chosenSeat.floor?1.6:.25);report()}
   }
   if(mixer&&walkAction&&idleAction){if(posture==='standing'&&didMove!==avatarMoving){play(didMove?walkAction:idleAction,.18)}avatarMoving=didMove;mixer.update(dt)}
   rippleAge+=dt;
@@ -280,7 +292,26 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   if(ripple.visible){const progress=rippleAge/1.35;ripple.scale.setScalar(.5+progress*3);rippleMat.opacity=(1-progress)*.68}
   residents?.update(dt,position);
   if(gardenCharacter){gardenCharacter.pose.walking=didMove&&posture==='standing';gardenCharacter.pose.seated=posture!=='standing'&&posture!=='rising';gardenCharacter.pose.floor=!!chosenSeat?.floor;gardenCharacter.pose.talking=false;gardenCharacter.update(dt)}
-  if(avatar){avatar.position.set(0,0,0);avatar.updateWorldMatrix(true,true)}
+  if(avatar){
+    // Temple activities use the existing seated chibi without changing the shared model.
+    // One bow includes bending forward and returning upright; meditation is a calm idle loop.
+    avatar.rotation.x=0;
+    avatar.position.set(0,0,0);
+    if(opts.pilotVillage&&roomAt(position)==='temple'&&posture==='seated'){
+      if(templeActivity==='bowing'){
+        templeActivityTime+=dt;
+        const phase=Math.min(1,templeActivityTime/3.5);
+        const bow=Math.sin(Math.PI*phase)**2;
+        avatar.rotation.x=bow*.88;
+        avatar.position.y=-bow*.035;
+        if(phase>=1){templeActivity=null;templeActivityTime=0;report()}
+      }else if(templeActivity==='meditating'){
+        templeActivityTime+=dt;
+        avatar.rotation.x=Math.sin(templeActivityTime*.85)*.018;
+      }
+    }
+    avatar.updateWorldMatrix(true,true)
+  }
   if(posture!=='standing')cursorRing.visible=false;
   if(chosenSeat&&(posture==='praying'||posture==='bowing')){
    postureTime+=dt;const ritual=templeRitual(postureTime),pad=Math.max(0,chosenSeat.hipHeight-groundY-.24);
@@ -324,5 +355,5 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   for(const marker of seatMarkers)marker.visible=false;
   const rect=canvas.getBoundingClientRect();events.labels([...PLACES.map(p=>{const v=new T.Vector3(p.position.x*villageScale,p.labelHeight*villageHeightScale,p.position.z*villageScale).project(camera);return {id:p.id,x:(v.x*.5+.5)*rect.width,y:(-.5*v.y+.5)*rect.height,visible:!inside&&v.z>-1&&v.z<1&&v.x>-1.3&&v.x<1.3&&v.y>-1.3&&v.y<1.3}}),...SEATS.map(s=>{const v=new T.Vector3(s.point.x*villageScale,(s.hipHeight+.25)*villageHeightScale,s.point.z*villageScale).project(camera);return {id:s.room,seat:s.id,x:(v.x*.5+.5)*rect.width,y:(-.5*v.y+.5)*rect.height,visible:s.room===inside&&posture==='standing'&&v.z>-1&&v.z<1&&Math.abs(v.x)<1&&Math.abs(v.y)<.9}})]);
   if(now-lastReport>150){report();lastReport=now}renderer.render(scene,camera)}frame=requestAnimationFrame(draw)}frame=requestAnimationFrame(draw);
- return {go,visitLandmark,tossCoin,enter,sit,autoSeat,stand,exit,sitHere,pause,resume(){if(ready&&active&&route.length&&index<route.length){moving=true;report()}},setActive(on){active=on;if(!on)pause();else resize()},canEnter,manual(key,on){if(on&&ready&&active){if(posture!=='standing'){stand();return}targetSeat=null;turning=false;keys.add(key);moving=false;destination=null;route=[];index=0}else keys.delete(key)},setAvatar(id){void setAvatar(id)},dispose(){dead=true;avatarGeneration++;avatarAbort.abort();cancelAnimationFrame(frame);observer.disconnect();canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',cancelPointer);canvas.removeEventListener('pointerleave',cancelPointer);canvas.removeEventListener('wheel',wheel);canvas.removeEventListener('webglcontextlost',lost);window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',blur);document.removeEventListener('visibilitychange',visibility);mixer?.stopAllAction();if(avatar)mixer?.uncacheRoot(avatar);gardenCharacter?.dispose();residents?.dispose();disposeLandscape?.();scene.traverse(o=>{const m=o as T.Mesh;if(m.isMesh){resources.add(m.geometry);for(const mat of Array.isArray(m.material)?m.material:[m.material]){materials.add(mat);for(const v of Object.values(mat))if(v instanceof T.Texture)textures.add(v)}}});for(const g of resources)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();env.dispose();renderer.dispose()}};
+ return {templeAction,go,visitLandmark,tossCoin,enter,sit,autoSeat,stand,exit,sitHere,pause,resume(){if(ready&&active&&route.length&&index<route.length){moving=true;report()}},setActive(on){active=on;if(!on)pause();else resize()},canEnter,manual(key,on){if(on&&ready&&active){if(posture!=='standing'){stand();return}targetSeat=null;turning=false;keys.add(key);moving=false;destination=null;route=[];index=0}else keys.delete(key)},setAvatar(id){void setAvatar(id)},dispose(){dead=true;avatarGeneration++;avatarAbort.abort();cancelAnimationFrame(frame);observer.disconnect();canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',cancelPointer);canvas.removeEventListener('pointerleave',cancelPointer);canvas.removeEventListener('wheel',wheel);canvas.removeEventListener('webglcontextlost',lost);window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',blur);document.removeEventListener('visibilitychange',visibility);mixer?.stopAllAction();if(avatar)mixer?.uncacheRoot(avatar);gardenCharacter?.dispose();residents?.dispose();disposeLandscape?.();scene.traverse(o=>{const m=o as T.Mesh;if(m.isMesh){resources.add(m.geometry);for(const mat of Array.isArray(m.material)?m.material:[m.material]){materials.add(mat);for(const v of Object.values(mat))if(v instanceof T.Texture)textures.add(v)}}});for(const g of resources)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();env.dispose();renderer.dispose()}};
 }

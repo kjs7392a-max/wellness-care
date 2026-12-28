@@ -9,7 +9,7 @@ function WalkIcon(){return <svg viewBox="0 0 32 32" width="26" height="26" fill=
 function BuildingIcon({id}:{id:RoomId}){return <svg viewBox="0 0 32 32" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">{id==='temple'?<><path d="M3 13q6 1 13-8 7 9 13 8M5 16h22M7 16v11h18V16M12 27v-8h8v8M4 28h24"/><path d="m4 13-1 3h26l-1-3"/></>:id==='meditation'?<><ellipse cx="16" cy="10" rx="13" ry="5"/><path d="M4 11v14q12 7 24 0V11M12 28V15m8 13V15"/><ellipse cx="16" cy="9" rx="3" ry="1"/></>:id==='cathedral'?<><path d="M5 28V12l3-8 3 8v16m10 0V12l3-8 3 8v16M11 15l5-5 5 5M3 28h26M14 28v-7a2 2 0 0 1 4 0v7"/><circle cx="16" cy="17" r="2"/></>:<><path d="M5 28V14L16 5l11 9v14M3 28h26M13 28v-8a3 3 0 0 1 6 0v8M16 6V1m-3 3h6"/><path d="M8 16h3m10 0h3"/></>}</svg>}
 export default function Village({onClose,onList,onProfile,avatarId='haneul',active=true,onWalk,pilotVillage=false}:VillageProps){
  const canvas=useRef<HTMLCanvasElement>(null),stage=useRef<VillageStage|null>(null),labels=useRef<Partial<Record<RoomId,HTMLButtonElement|null>>>({}),lastAvatar=useRef(avatarId);
- const [ready,setReady]=useState(false),[failed,setFailed]=useState(false),[load,setLoad]=useState({done:0,total:9}),[map,setMap]=useState(false),[showSeats,setShowSeats]=useState(false),[wishMade,setWishMade]=useState(false),[landmarkOnRoute,setLandmarkOnRoute]=useState<'pond'|'wish-stone'|null>(null),[frame,setFrame]=useState<VillageFrame>({position:{...START},moving:false,near:null,destination:null,remaining:0,room:null,seat:null,posture:'standing',landmark:null,coinCount:0});
+ const [ready,setReady]=useState(false),[failed,setFailed]=useState(false),[load,setLoad]=useState({done:0,total:9}),[map,setMap]=useState(false),[showSeats,setShowSeats]=useState(false),[wishMade,setWishMade]=useState(false),[landmarkOnRoute,setLandmarkOnRoute]=useState<'pond'|'wish-stone'|null>(null),[frame,setFrame]=useState<VillageFrame>({position:{...START},moving:false,near:null,destination:null,remaining:0,room:null,seat:null,posture:'standing',landmark:null,coinCount:0,templeActivity:null});
  useEffect(()=>{let off=false;import('./scene').then(({createVillage})=>{if(off||!canvas.current)return;try{stage.current=createVillage(canvas.current,{frame:f=>{if(!off)setFrame(f)},loading:(done,total)=>{if(!off)setLoad({done,total})},labels:points=>{for(const p of points){if(p.seat)continue;const el=labels.current[p.id];if(el){el.style.display=p.visible?'flex':'none';el.style.transform=`translate(${p.x}px,${p.y}px) translate(-50%,-100%)`}}},ready:()=>{if(!off)setReady(true)},error:()=>{if(!off)setFailed(true)}},lastAvatar.current,{pilotVillage});stage.current.setActive(active)}catch{setFailed(true)}}).catch(()=>{if(!off)setFailed(true)});return()=>{off=true;stage.current?.dispose();stage.current=null}},[]);
  useEffect(()=>{stage.current?.setActive(active);if(!active)setMap(false)},[active]);
  useEffect(()=>{if(ready&&avatarId!==lastAvatar.current){lastAvatar.current=avatarId;stage.current?.setAvatar(avatarId)}},[avatarId,ready]);
@@ -45,7 +45,11 @@ export default function Village({onClose,onList,onProfile,avatarId='haneul',acti
         <button type="button" onClick={()=>{setShowSeats(false);stage.current?.autoSeat()}}>자동으로 앉기</button>
        </div>
       </> : frame.posture==='seated' ?
-      <><span>{placeOf(frame.room).name} · 편안하게 머무르세요.</span>
+      <><span>{frame.room==='temple'&&pilotVillage?(frame.templeActivity==='bowing'?'불당 · 절을 올리고 있어요.':frame.templeActivity==='meditating'?'불당 · 고요하게 명상하고 있어요.':'불당 · 절하거나 명상할 수 있어요.'):placeOf(frame.room).name+' · 편안하게 머무르세요.'}</span>
+       {pilotVillage&&frame.room==='temple'&&<div className={s.actions}>
+        <button type="button" disabled={frame.templeActivity==='bowing'} onClick={()=>stage.current?.templeAction('bow')}>🙏 절하기</button>
+        <button type="button" onClick={()=>stage.current?.templeAction(frame.templeActivity==='meditating'?'stop':'meditate')}>{frame.templeActivity==='meditating'?'명상 마치기':'🧘 명상하기'}</button>
+       </div>}
        <button type="button" onClick={()=>setShowSeats(v=>!v)} aria-expanded={showSeats}>자리 변경</button>
        <button type="button" onClick={()=>{setShowSeats(false);stage.current?.exit()}}>나가기</button>
       </> : <span>{placeOf(frame.room).name} · 자리로 이동하고 있어요.</span>)
