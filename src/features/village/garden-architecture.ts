@@ -46,8 +46,24 @@ export function buildGardenInterior(id: RoomId): GardenBuilding {
   // 양쪽 벽과 뒷벽은 가로로 충분히 넓고 천장은 높다.
   // 입구 쪽 벽은 카메라 가림을 줄이기 위해 분리하여 선택적으로 숨긴다.
   if(id!=="meditation"){
-    box(.30,height,d,wallMat,-w/2,floor+height/2,0);
-    box(.30,height,d,wallMat,w/2,floor+height/2,0);
+    // Window openings must be cut into the wall itself. Previously translucent
+    // panes sat in front of a solid wall and blocked all exterior light.
+    for(const side of [-1,1]){
+      const x=side*w/2;
+      box(.30,2.12,d,wallMat,x,floor+1.06,0);
+      const upperHeight=Math.max(.24,height-5.15);
+      box(.30,upperHeight,d,wallMat,x,floor+5.15+upperHeight/2,0);
+      const openings=[[-d/2,-4.74],[-3.26,-.74],[.74,3.26],[4.74,d/2]];
+      for(const [zStart,zEnd] of openings){
+        if(zEnd<=zStart)continue;
+        box(.30,3.03,zEnd-zStart,wallMat,x,floor+3.635,(zStart+zEnd)/2);
+      }
+      for(const z of [-4,0,4]){
+        box(.09,2.78,.07,wood,x+side*.14,floor+3.59,z);
+        box(.09,.10,1.60,wood,x+side*.14,floor+2.22,z);
+        box(.09,.10,1.60,wood,x+side*.14,floor+4.97,z);
+      }
+    }
     box(w,height,.28,wallMat,0,floor+height/2,-d/2);
     box((w-3.0)/2,height,.27,wallMat,-(w+3.0)/4,floor+height/2,d/2,front);
     box((w-3.0)/2,height,.27,wallMat,(w+3.0)/4,floor+height/2,d/2,front);
