@@ -436,7 +436,7 @@ export default function WalkProto({ onExit, embedded = false, initialMe }: { onE
             <div style={sx(`font-size:15px; font-weight:800; color:${INK}`)}>거울 앞에서 내 모습을 골라요</div>
             {visits > 0 && <div style={sx("font-size:12px; color:#7a9488; font-weight:700")}>마음 조약돌 {visits}개</div>}
           </div>
-          <div style={sx("display:flex; gap:6px; justify-content:space-between")}>
+          <div style={sx("display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px")}>
             {AVATARS.map((a) => {
               const on = a.id === me;
               return (
@@ -444,8 +444,8 @@ export default function WalkProto({ onExit, embedded = false, initialMe }: { onE
                   style={{ ...sx("cursor:pointer; flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; gap:3px; padding:5px 0; border-radius:12px; border:1.5px solid transparent; background:transparent"), borderColor: on ? "#5f8a6e" : "transparent", background: on ? "#eef5ef" : "transparent" }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {walkPortraits[a.id]
-                     ? <img src={walkPortraits[a.id]} alt="" width={40} height={40} style={sx("border-radius:50%; object-fit:cover")} />
-                     : <span aria-hidden style={sx("width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:#dce8df; color:#496c57; font-weight:800")}>{a.name.slice(0,1)}</span>}
+                     ? <img src={walkPortraits[a.id]} alt="" width={80} height={80} style={sx("width:80px; height:80px; max-width:100%; border-radius:50%; object-fit:cover")} />
+                     : <span aria-hidden style={sx("width:80px; height:80px; max-width:100%; border-radius:50%; display:flex; align-items:center; justify-content:center; background:#dce8df; color:#496c57; font-weight:800")}>{a.name.slice(0,1)}</span>}
                   <span style={sx("font-size:11px; font-weight:700; color:#4d6a5a")}>{a.name}</span>
                 </button>
               );
@@ -491,8 +491,8 @@ export default function WalkProto({ onExit, embedded = false, initialMe }: { onE
                   style={sx("cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:4px; padding:8px 4px; border-radius:14px; border:1.5px solid #dde6df; background:#f7faf7")}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {walkPortraits[id]
-                     ? <img src={walkPortraits[id]} alt="" width={52} height={52} style={sx("border-radius:50%; object-fit:cover")} />
-                     : <span aria-hidden style={sx("width:52px; height:52px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:#dce8df; color:#496c57; font-weight:800")}>{a.name.slice(0,1)}</span>}
+                     ? <img src={walkPortraits[id]} alt="" width={84} height={84} style={sx("width:84px; height:84px; max-width:100%; border-radius:50%; object-fit:cover")} />
+                     : <span aria-hidden style={sx("width:84px; height:84px; max-width:100%; border-radius:50%; display:flex; align-items:center; justify-content:center; background:#dce8df; color:#496c57; font-weight:800")}>{a.name.slice(0,1)}</span>}
                   <span style={sx(`font-size:13px; font-weight:800; color:${INK}`)}>{a.name}</span>
                   <span style={sx("font-size:10.5px; color:#8aa596")}>{a.hint}</span>
                 </button>
