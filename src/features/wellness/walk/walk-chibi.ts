@@ -6,6 +6,7 @@
  */
 import * as THREE from "three";
 import type { AvatarDef, AvatarId } from "../space-avatars";
+import type { WalkAge, WalkHairStyle } from "./walk-flow";
 
 export type HairStyle = "long" | "bob" | "shortBob" | "short" | "sidePart" | "crop";
 /** 사람별 머리 모양(나이·성별에 맞춰) */
@@ -43,7 +44,7 @@ const OUTLINE = new THREE.MeshBasicMaterial({ color: 0x6a4e40, side: THREE.BackS
  */
 const FACE_W = 640, FACE_H = 400;
 const FACE_PHI = 2.0, FACE_THETA0 = 0.95, FACE_THETA = 1.25;
-function faceCanvas(o: { closed: boolean; open: boolean; female: boolean; brow: string }): HTMLCanvasElement {
+function faceCanvas(o: { closed: boolean; open: boolean; female: boolean; brow: string; age?: WalkAge }): HTMLCanvasElement {
   const c = document.createElement("canvas"); c.width = FACE_W; c.height = FACE_H;
   const g = c.getContext("2d")!;
   // 볼터치(부드러운 번짐)
@@ -60,6 +61,17 @@ function faceCanvas(o: { closed: boolean; open: boolean; female: boolean; brow: 
   g.globalAlpha = 1;
   // 코 — 아주 옅은 점
   g.fillStyle = "rgba(170,95,75,0.28)"; g.beginPath(); g.ellipse(320, 290, 6, 4.5, 0, 0, Math.PI * 2); g.fill();
+  // 연령 표현: 표정과 얼굴 비율을 유지한 채 눈가·이마의 선만 단계적으로 추가.
+  const maturity = Math.max(0, Math.floor(((o.age ?? 20) - 20) / 10));
+  if (maturity >= 2) {
+    g.strokeStyle = "rgba(115,75,65,0.18)"; g.lineWidth = maturity >= 4 ? 4 : 2;
+    for (const x of [122, 518]) {
+      for (let j=0;j<Math.min(3,maturity-1);j++) {
+        const dir = x < 320 ? -1 : 1;
+        g.beginPath(); g.moveTo(x, 235+j*12); g.quadraticCurveTo(x+dir*15, 235+j*12-5, x+dir*30, 237+j*12); g.stroke();
+      }
+    }
+  }
   // 눈
   for (const [x, outer] of [[192, -1], [448, 1]] as const) {
     const y = 240;
@@ -124,7 +136,7 @@ export class Chibi {
   speed = 0.9;
 
   /** over = 내 모습 꾸미기 색(머리·윗옷 · null 이면 그 사람 기본색) */
-  constructor(public id: AvatarId, def: AvatarDef, over: { hair?: string | null; top?: string | null } = {}) {
+  constructor(public id: AvatarId, def: AvatarDef, over: { hair?: string | null; top?: string | null; age?: WalkAge; style?: WalkHairStyle } = {}) {
     const m = (c: THREE.ColorRepresentation) => { const x = toon(c); this.mats.push(x); return x; };
     const g = <T extends THREE.BufferGeometry>(x: T) => { this.geos.push(x); return x; };
     const mesh = (geo: THREE.BufferGeometry, mat: THREE.Material, outline = false, k = 1.045) => {
@@ -135,6 +147,7 @@ export class Chibi {
     const skin = new THREE.MeshToonMaterial({ color: def.skin, gradientMap: softGradient() }); this.mats.push(skin);
     const hairC = new THREE.Color(over.hair ?? def.hair);
     if (!over.hair) {
+      if (over.age && over.age >= 50) hairC.lerp(new THREE.Color(over.age >= 60 ? "#c4c2bd" : "#8e8b85"), over.age >= 60 ? 0.65 : 0.30);
       if (def.gray) hairC.lerp(new THREE.Color(def.gray), def.id === "baram" ? 0.55 : 0.3);
       hairC.lerp(new THREE.Color(0x6a4a36), 0.2); // 새까만 머리는 딱딱해 보여 살짝 갈색 쪽으로
     }
@@ -182,7 +195,7 @@ export class Chibi {
     // 얼굴 그림 조각(머리보다 아주 조금 바깥) — 눈·눈썹·코·볼·입
     const brow = "#" + new THREE.Color(over.hair ?? def.hair).lerp(new THREE.Color(def.skin), 0.15).getHexString();
     this.faceTex = [false, true].flatMap((open) => [false, true].map((closed) => {
-      const t = new THREE.CanvasTexture(faceCanvas({ closed, open, female: def.gender === "f", brow }));
+      const t = new THREE.CanvasTexture(faceCanvas({ closed, open, female: def.gender === "f", brow, age: over.age }));
       t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
     })); // [뜸·다묾, 감음·다묾, 뜸·벌림, 감음·벌림]
     this.faceMat = new THREE.MeshToonMaterial({ map: this.faceTex[0], transparent: true, gradientMap: softGradient(), polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false });
@@ -197,7 +210,7 @@ export class Chibi {
       for (const x of [-1, 1]) { const r = new THREE.Mesh(g(new THREE.TorusGeometry(0.058, 0.006, 6, 24)), gm); r.position.set(x * 0.106, 0.214, 0.268); r.rotation.y = x * 0.2; this.head.add(r); }
       const br = new THREE.Mesh(g(new THREE.CylinderGeometry(0.005, 0.005, 0.07, 5)), gm); br.rotation.z = Math.PI / 2; br.position.set(0, 0.222, 0.276); this.head.add(br);
     }
-    this.buildHair(HAIR_OF[def.id] ?? "short", hair, hc, HR, mesh, g);
+    this.buildHair(over.style && over.style !== "default" ? over.style : (HAIR_OF[def.id] ?? "short"), hair, hc, HR, mesh, g);
     this.root.traverse((o) => { o.frustumCulled = true; });
   }
 
