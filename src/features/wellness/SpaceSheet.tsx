@@ -10,7 +10,7 @@ import { createRoomPlayback, createRoomPlaylist, playlistStart, type RoomPlaybac
 import { createMeditationGuide, pickKoreanVoice, type MeditationGuide } from "./meditation-voice";
 import { spaceRealtimeReady } from "./space-config";
 import type { SpaceWho } from "./space-realtime";
-import { AvatarImg, loadProfileLocal, ProfileEditor, saveProfileLocal, TogetherLayer } from "./SpaceTogether";
+import { AvatarImg, AvatarPicker, loadProfileLocal, ProfileEditor, saveProfileLocal, TogetherLayer } from "./SpaceTogether";
 import { loadMyProfile, type SpaceProfile } from "./space-realtime";
 import { avatarOf, type AvatarId } from "./space-avatars";
 
@@ -158,7 +158,7 @@ export function SpaceSheet({ onClose, who = GUEST, mapFirst = true }: { onClose:
   const walkOpen = false;
   const together = spaceRealtimeReady();
   // 함께 머물 나(캐릭터 + 내가 지은 이름 · 2026-11-20) — 진짜는 서버(space_profiles), 기기 사본으로 먼저 보여 주고 서버로 맞춘다
-  const [profile, setProfile] = useState<SpaceProfile | null>(() => (together && typeof window !== "undefined" ? loadProfileLocal(who) : null));
+  const [profile, setProfile] = useState<SpaceProfile | null>(() => (typeof window !== "undefined" ? loadProfileLocal(who) : null));
   const [changing, setChanging] = useState(false);
   useEffect(() => {
     if (!together) return;
@@ -171,7 +171,12 @@ export function SpaceSheet({ onClose, who = GUEST, mapFirst = true }: { onClose:
     return () => { off = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [together, who.guest, who.loginId]);
-  const saved = (p: SpaceProfile) => { setProfile(p); setChanging(false); };
+  const saved = (p: SpaceProfile) => { setProfile(p); saveProfileLocal(who, p); setChanging(false); };
+  const chooseLocalAvatar = (id: AvatarId) => {
+    // 실시간 연결이 없어도 캐릭터는 기기에 저장해 다음 입장에 유지한다.
+    const p: SpaceProfile = { uid: profile?.uid ?? (who.guest ? "local-guest" : `local-${who.loginId}`), nickname: profile?.nickname ?? avatarOf(id)?.name ?? "나", avatar: id, updatedAt: Date.now() };
+    saved(p);
+  };
   // The village keeps its renderer mounted for walking through buildings and sitting in place.
   // 마음 산책(2026-12-12 사용자 "마음쉼터에서 오늘 한 걸 새로운 메뉴로 해서 추가해") — 마을 아래 메뉴·목록 카드에서 연다.
   // 마을 위에 화면 가득 띄우고(마을은 멈춰 둔 채 그대로) 문 앞에서 나가면 마을로 돌아온다.
@@ -184,9 +189,15 @@ export function SpaceSheet({ onClose, who = GUEST, mapFirst = true }: { onClose:
   };
   if (mapFirst && !listMode) return (
     <div data-space-village style={sx("position:fixed; inset:0; z-index:1500; background:#70838b")}>
-      <Village onClose={onClose} onList={() => setListMode(true)} avatarId={profile?.avatar ?? "haneul"} active={!changing && !walking} onProfile={together ? () => setChanging(true) : undefined} onWalk={walkOpen ? startWalk : undefined} />
+      <Village onClose={onClose} onList={() => setListMode(true)} avatarId={profile?.avatar ?? "haneul"} active={!changing && !walking} onProfile={() => setChanging(true)} onWalk={walkOpen ? startWalk : undefined} />
       {changing && <div role="dialog" aria-modal="true" aria-label="마을 캐릭터 고르기" style={sx("position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:min(360px,calc(100% - 32px)); max-height:85dvh; overflow:auto; padding:22px; border-radius:22px; background:#faf7ed; box-shadow:0 12px 80px #20372b66")}>
-        <ProfileEditor who={who} initial={profile} onSaved={saved} onCancel={() => setChanging(false)} />
+        {together
+          ? <ProfileEditor who={who} initial={profile} onSaved={saved} onCancel={() => setChanging(false)} />
+          : <div style={sx("display:flex; flex-direction:column; gap:16px")}>
+              <div style={sx("font-size:16px; font-weight:800; color:#3f5a4c")}>내 캐릭터 선택</div>
+              <AvatarPicker value={profile?.avatar ?? null} onPick={chooseLocalAvatar} />
+              <button type="button" onClick={() => setChanging(false)} style={sx("cursor:pointer; border:0; border-radius:12px; padding:12px; background:#e2e8d8; color:#3f5a4c; font-weight:700")}>닫기</button>
+            </div>}
       </div>}
       {walkLayer}
     </div>
