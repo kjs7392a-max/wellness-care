@@ -431,7 +431,7 @@ export default function WalkProto({ onExit, embedded = false, initialMe }: { onE
 
       {/* 문 앞: 내 모습 · 벨 */}
       {phase === "door" && (
-        <div data-walk-door style={card}>
+        <div data-walk-door style={{ ...card, maxHeight: "calc(100dvh - 94px)", overflowY: "auto" }}>
           <div style={sx("display:flex; justify-content:space-between; align-items:baseline")}>
             <div style={sx(`font-size:15px; font-weight:800; color:${INK}`)}>거울 앞에서 내 모습을 골라요</div>
             {visits > 0 && <div style={sx("font-size:12px; color:#7a9488; font-weight:700")}>마음 조약돌 {visits}개</div>}
