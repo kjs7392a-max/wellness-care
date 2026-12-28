@@ -41,7 +41,7 @@ export function createGardenResidents(scene: THREE.Scene, villageScale = 1, vill
     if (!def) continue;
     const model = new Chibi(def.id, def);
     const root = new THREE.Group();
-    root.scale.setScalar(0.72 + (index % 3) * 0.045);
+    root.scale.setScalar((0.72 + (index % 3) * 0.045) * 1.3);
     root.add(model.root);
     shared.add(root);
     const waypoints = routes[index].map(key => NODES[key]).filter((p): p is Point => !!p);
@@ -65,7 +65,7 @@ export function createGardenResidents(scene: THREE.Scene, villageScale = 1, vill
     const def = avatarOf(spot.person)!;
     const model = new Chibi(def.id, def);
     const root = new THREE.Group();
-    root.scale.setScalar(.75);
+    root.scale.setScalar(.75 * 1.3);
     root.position.set(spot.x * villageScale, floorHeight(spot) * villageHeightScale + .1, spot.z * villageScale);
     root.rotation.y = spot.yaw;
     root.add(model.root);
