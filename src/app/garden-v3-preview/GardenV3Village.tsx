@@ -6,10 +6,10 @@ import {OrbitControls} from "three/examples/jsm/controls/OrbitControls.js";
 
 export type GardenRoom="temple"|"church"|"cathedral"|"meditation";
 const SITES:{id:GardenRoom;name:string;x:number;z:number;yaw:number;scale:number}[]=[
- {id:"temple",name:"불당",x:-34,z:-19,yaw:.42,scale:.64},
- {id:"church",name:"교회",x:-13,z:-37,yaw:.13,scale:.59},
- {id:"cathedral",name:"성당",x:17,z:-36,yaw:-.26,scale:.56},
- {id:"meditation",name:"명상룸",x:36,z:-12,yaw:-.62,scale:.66},
+ {id:"temple",name:"불당",x:-34,z:-19,yaw:-2.10,scale:.64},
+ {id:"church",name:"교회",x:-13,z:-37,yaw:-2.81,scale:.59},
+ {id:"cathedral",name:"성당",x:17,z:-36,yaw:2.71,scale:.56},
+ {id:"meditation",name:"명상룸",x:36,z:-12,yaw:1.92,scale:.66},
 ];
 const START=new T.Vector3(0,.08,29);
 const HOUSE_ASSET=(id:GardenRoom)=>"/wellness/v3/"+id+".glb";
@@ -70,7 +70,7 @@ function prepareVillage(canvas:HTMLCanvasElement,enter:(id:GardenRoom)=>void,onR
  trail(START,center,2.5);trail(center,fork,2.6);
  for(const s of SITES){
    const turn=new T.Vector3(s.x*.62,0,s.z*.62);
-   const door=new T.Vector3(s.x+Math.sin(s.yaw)*7.3,0,s.z+Math.cos(s.yaw)*7.3);
+   const door=new T.Vector3(s.x-Math.sin(s.yaw)*7.3,0,s.z-Math.cos(s.yaw)*7.3);
    trail(fork,turn,1.85);trail(turn,door,1.85);
    const round=mesh(new T.CylinderGeometry(6.3,6.3,.055,56),stone,s.x,-.09,s.z);
    round.receiveShadow=true;
@@ -185,7 +185,7 @@ function prepareVillage(canvas:HTMLCanvasElement,enter:(id:GardenRoom)=>void,onR
  const choose=(id:GardenRoom)=>{
    if(dead||readyCount!==4||travel)return false;
    const site=SITES.find(s=>s.id===id)!;
-   const door=new T.Vector3(site.x+Math.sin(site.yaw)*7.3,.08,site.z+Math.cos(site.yaw)*7.3);
+   const door=new T.Vector3(site.x-Math.sin(site.yaw)*7.3,.08,site.z-Math.cos(site.yaw)*7.3);
    travel={id,points:[new T.Vector3(0,.08,1),new T.Vector3(site.x*.62,.08,site.z*.62),door],index:0};
    follow=true;return true;
  };
