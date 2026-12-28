@@ -73,8 +73,17 @@ function faceCanvas(o: { closed: boolean; open: boolean; female: boolean; brow: 
       }
     }
   }
-  // 눈
-  for (const [x, outer] of [[192, -1], [448, 1]] as const) {
+  // 기존 부드러운 눈 화풍은 유지하되 눈매·크기·간격을 캐릭터마다 구분.
+  // 눈매는 과장하지 않고 20대의 둥근 인상과 50~60대의 차분한 인상을 대비시킨다.
+  const shape = o.identity === "haneul" ? { spread: 12, width: 1.05, height: 1.07 }
+    : o.identity === "bada" ? { spread: 1, width: 1.02, height: 0.90 }
+    : o.identity === "sol" ? { spread: -6, width: 0.94, height: 0.88 }
+    : o.identity === "baram" ? { spread: -8, width: 0.97, height: 0.87 }
+    : o.identity === "noeul" ? { spread: 2, width: 0.98, height: 0.91 }
+    : { spread: 4, width: 1, height: 1 };
+  const eyeH = Math.max(0.78, shape.height - maturity * 0.045);
+  for (const [baseX, outer] of [[192, -1], [448, 1]] as const) {
+    const x = baseX + outer * shape.spread;
     const y = 240;
     if (o.closed) {
       g.strokeStyle = "#3b2a24"; g.lineWidth = 7; g.lineCap = "round";
@@ -83,13 +92,13 @@ function faceCanvas(o: { closed: boolean; open: boolean; female: boolean; brow: 
     }
     const iris = g.createLinearGradient(0, y - 50, 0, y + 50);
     iris.addColorStop(0, "#1f1512"); iris.addColorStop(0.5, "#38241e"); iris.addColorStop(1, "#8a5c45");
-    g.fillStyle = iris; g.beginPath(); g.ellipse(x, y, 39, 49, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = iris; g.beginPath(); g.ellipse(x, y, 39 * shape.width, 49 * eyeH, 0, 0, Math.PI * 2); g.fill();
     // 반짝임 — 큰 것 위, 작은 것 아래
     g.fillStyle = "rgba(255,255,255,0.97)"; g.beginPath(); g.ellipse(x - 13, y - 19, 14, 15, 0, 0, Math.PI * 2); g.fill();
     g.fillStyle = "rgba(255,255,255,0.82)"; g.beginPath(); g.arc(x + 14, y + 19, 6.5, 0, Math.PI * 2); g.fill();
     // 위 눈꺼풀 선(+ 여성은 바깥 끝 속눈썹)
     g.strokeStyle = "#2b1d18"; g.lineWidth = 7; g.lineCap = "round";
-    g.beginPath(); g.ellipse(x, y + 3, 42, 52, 0, Math.PI * 1.13, Math.PI * 1.87); g.stroke();
+    g.beginPath(); g.ellipse(x, y + 3, 42 * shape.width, 52 * eyeH, 0, Math.PI * 1.13, Math.PI * 1.87); g.stroke();
     if (o.female) {
       g.lineWidth = 5; g.beginPath();
       g.moveTo(x + outer * 37, y - 26); g.quadraticCurveTo(x + outer * 49, y - 34, x + outer * 53, y - 43); g.stroke();
@@ -202,7 +211,14 @@ export class Chibi {
     // ---- 머리(목 0.68 · 머리 지름 0.54) ----
     this.head.position.y = 0.68; this.body.add(this.head);
     const HR = 0.27, hc = new THREE.Vector3(0, 0.25, 0);
-    const face = new THREE.Group(); face.position.copy(hc); face.scale.set(1.03, 0.96, 0.96); this.head.add(face);
+    const face = new THREE.Group(); face.position.copy(hc);
+    // 모델 자체의 얼굴 너비·길이 조정. 2D 실험판이 아닌 기존 Chibi 얼굴을 변형한다.
+    const age = over.age ?? def.age;
+    const maturity = Math.max(0, (age - 20) / 40);
+    const identityWidth = def.id === "bada" ? 1.07 : def.id === "haneul" ? 0.96 : def.id === "baram" ? 1.035 : def.id === "sol" ? 0.97 : 1;
+    const identityHeight = def.id === "saebyeok" ? 1.015 : def.id === "noeul" ? 1.035 : 1;
+    face.scale.set(1.03 * identityWidth * (1 + maturity * 0.055), 0.96 * identityHeight * (1 - maturity * 0.045), 0.96);
+    this.head.add(face);
     const skull = mesh(g(new THREE.SphereGeometry(HR, 40, 28)), skin, true, 1.018); face.add(skull);
     // 얼굴 그림 조각(머리보다 아주 조금 바깥) — 눈·눈썹·코·볼·입
     const brow = "#" + new THREE.Color(over.hair ?? def.hair).lerp(new THREE.Color(def.skin), 0.15).getHexString();
@@ -256,12 +272,39 @@ export class Chibi {
         this.head.add(strand);
       }
     }
+    // 나이/헤어 색 선택과 별개로 헤어스타일별 실제 실루엣 차이를 확보한다.
+    // 옆 가르마는 측면 볼륨, 숏컷은 짧은 옆머리, 긴 머리는 어깨 옆까지 내려오는 머리다.
+    if (style === "sidePart") {
+      const sweep = mesh(g(new THREE.SphereGeometry(1, 20, 12)), hair);
+      sweep.scale.set(0.18, 0.068, 0.13);
+      sweep.position.copy(hc).add(new THREE.Vector3(0.065, 0.205, 0.12));
+      sweep.rotation.z = -0.35;
+      this.head.add(sweep);
+      const side = mesh(g(new THREE.SphereGeometry(1, 16, 12)), hair);
+      side.scale.set(0.074, 0.13, 0.105);
+      side.position.copy(hc).add(new THREE.Vector3(0.23, -0.005, -0.01));
+      this.head.add(side);
+    }
+    if (style === "short" || style === "crop") {
+      for (const x of [-1, 1]) {
+        const side = mesh(g(new THREE.SphereGeometry(1, 16, 10)), hair);
+        side.scale.set(style === "crop" ? 0.045 : 0.058, 0.075, 0.09);
+        side.position.copy(hc).add(new THREE.Vector3(x * 0.235, 0.015, -0.02));
+        this.head.add(side);
+      }
+    }
     if (long) {
+      for (const x of [-1, 1]) {
+        const lock = mesh(g(new THREE.CapsuleGeometry(0.068, 0.31, 6, 12)), hair);
+        lock.position.copy(hc).add(new THREE.Vector3(x * 0.218, -0.20, -0.018));
+        lock.rotation.z = x * 0.10;
+        this.head.add(lock);
+      }
       const back = mesh(g(new THREE.CapsuleGeometry(0.19, 0.22, 6, 14)), hair, true, 1.03);
       back.scale.set(1.3, 1, 0.55); back.position.copy(hc).add(new THREE.Vector3(0, -0.2, -0.13)); this.head.add(back);
     }
     if (bob) {
-      const s = style === "shortBob" ? 0.85 : 1;
+      const s = style === "shortBob" ? 0.70 : 1.06;
       for (const x of [-1, 1]) {
         const side = mesh(g(new THREE.SphereGeometry(1, 14, 10)), hair, true, 1.04);
         side.scale.set(0.085 * s, 0.17 * s, 0.17); side.position.copy(hc).add(new THREE.Vector3(x * 0.235, -0.07, -0.03)); this.head.add(side);
