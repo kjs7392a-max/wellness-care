@@ -6,7 +6,7 @@ import {OrbitControls} from "three/examples/jsm/controls/OrbitControls.js";
 
 type Space="temple"|"church"|"cathedral"|"meditation";
 const ROOMS:{id:Space;name:string;detail:string}[]=[
-  {id:"temple",name:"불당",detail:"불상·연꽃 대좌·전통 단청·오체투지"},
+  {id:"temple",name:"불당",detail:"불상 앞에서 잠시 머물고 절할 수 있는 공간"},
   {id:"church",name:"교회",detail:"원목 장의자·설교단·오르간·종탑"},
   {id:"cathedral",name:"성당",detail:"고딕 아치·대리석 제대·색유리"},
   {id:"meditation",name:"명상룸",detail:"원형 정원·천창·명상 방석·자연석"},
@@ -24,7 +24,8 @@ function createScene(
   canvas:HTMLCanvasElement,
   room:Space,
   onLoad:(loaded:string)=>void,
-  onError:(message:string)=>void
+  onError:(message:string)=>void,
+  onBowFinished:()=>void
 ):SceneApi{
   const renderer=new T.WebGLRenderer({canvas,alpha:false,antialias:true,powerPreference:"high-performance"});
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
@@ -132,7 +133,9 @@ function createScene(
       action=mixer.clipAction(clip);
       action.clampWhenFinished=true;
       action.loop=T.LoopOnce;
-      onLoad("관절 리깅 캐릭터 · "+clip.name);
+      mixer.addEventListener("finished",()=>{if(!destroyed)onBowFinished()});
+      onLoad("캐릭터 · 절하기");
+
     }else onError("캐릭터 GLB에 애니메이션 클립이 없습니다.");
   },undefined,err=>{
     if(!destroyed)onError("리깅 캐릭터를 불러오지 못했습니다: "+String(err));
@@ -157,7 +160,8 @@ function createScene(
       camera.position.set(actor.position.x+3.6,2.9,actor.position.z+5.2);
       controls.update();
       action.stop();action.reset();action.setEffectiveWeight(1);
-      action.setEffectiveTimeScale(1);
+      // One clear bow per click: no multi-step ritual controls or repeated loops.
+      action.setEffectiveTimeScale(1.35);
       action.play();
       return true;
     },
@@ -200,37 +204,39 @@ export default function GardenV3Studio(){
   const [error,setError]=useState<string|null>(null);
   const [showRoof,setShowRoof]=useState(false);
   const [lastAction,setLastAction]=useState("");
+  const [bowing,setBowing]=useState(false);
   useEffect(()=>{
     const target=canvas.current;
     if(!target)return;
     let live=true;
-    setLoading(true);setError(null);setLoaded([]);setLastAction("");
+    setLoading(true);setError(null);setLoaded([]);setLastAction("");setBowing(false);
     try{
       stage.current=createScene(target,space,piece=>{
         if(!live)return;
         setLoaded(old=>old.includes(piece)?old:[...old,piece]);
         if(piece.includes("리깅"))setLoading(false);
-      },message=>{if(live){setError(message);setLoading(false)}});
+      },message=>{if(live){setError(message);setLoading(false)}},()=>{if(live){setBowing(false);setLastAction("절을 마쳤습니다. 다시 절할 수 있습니다.")}});
     }catch(e){setError(String(e));setLoading(false)}
     return()=>{live=false;stage.current?.dispose();stage.current=null};
   },[space]);
 
   const bow=useCallback(()=>{
     const accepted=stage.current?.playBow();
-    setLastAction(accepted?"Blender 관절 애니메이션 재생 중 · 약 11초":"애니메이션 GLB가 준비되지 않았습니다.");
+    if(accepted)setBowing(true);
+    setLastAction(accepted?"절하고 있습니다.":"캐릭터를 불러오지 못했습니다.");
   },[]);
   return <main style={{position:"fixed",inset:0,overflow:"hidden",background:"#d8e6dd",color:"#203b32",fontFamily:"Pretendard,system-ui,sans-serif"}}>
     <canvas ref={canvas} style={{width:"100%",height:"100%",display:"block",touchAction:"none",cursor:"grab"}} aria-label="Blender 3D 모델링 마음정원 V3. 드래그로 360도 회전하고 마우스 휠로 확대 축소합니다."/>
     <header style={{position:"absolute",top:16,left:16,right:16,display:"flex",justifyContent:"space-between",gap:12,alignItems:"start",pointerEvents:"none"}}>
       <div style={{background:"rgba(247,248,239,.94)",borderRadius:15,padding:"13px 18px",boxShadow:"0 5px 24px #16322530",pointerEvents:"auto"}}>
-        <div style={{fontSize:11,letterSpacing:1.1,color:"#668075"}}>BLENDER GLB · V3 TECHNICAL PREVIEW</div>
-        <h1 style={{fontSize:21,margin:"4px 0"}}>마음정원 · 전문 3D 시험판</h1>
-        <p style={{fontSize:12,margin:0,color:"#547163"}}>새 3D 모델 · 캐릭터 리깅 · 독립된 V3 경로</p>
+        <div style={{fontSize:11,letterSpacing:1.1,color:"#668075"}}>마음정원 · 새로운 3D 공간</div>
+        <h1 style={{fontSize:21,margin:"4px 0"}}>마음정원</h1>
+        <p style={{fontSize:12,margin:0,color:"#547163"}}>각 공간을 천천히 둘러보고 마음을 쉬어가세요.</p>
       </div>
       <a href="/garden-v2-preview" style={{pointerEvents:"auto",background:"rgba(247,248,239,.94)",padding:"10px 13px",borderRadius:12,color:"#2e4b3c",textDecoration:"none",fontSize:13}}>기존 V2로 돌아가기</a>
     </header>
     <aside style={{position:"absolute",top:132,left:16,width:"min(320px,calc(100vw - 32px))",maxHeight:"calc(100vh - 175px)",overflowY:"auto",background:"rgba(250,249,241,.95)",padding:14,borderRadius:18,boxShadow:"0 8px 35px #15342728"}}>
-      <strong style={{fontSize:13}}>3D 공간 직접 선택</strong>
+      <strong style={{fontSize:13}}>머물고 싶은 공간</strong>
       <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginTop:10}}>
         {ROOMS.map(r=><button type="button" key={r.id} onClick={()=>{setSpace(r.id);setShowRoof(false)}} style={{border:space===r.id?"2px solid #446c56":"1px solid #bbc6b5",background:space===r.id?"#e1eee0":"white",borderRadius:12,padding:"12px 9px",fontSize:14,fontWeight:space===r.id?700:500,cursor:"pointer",color:"#294532"}}>{r.name}</button>)}
       </div>
@@ -239,13 +245,13 @@ export default function GardenV3Studio(){
         <button onClick={()=>{const next=!showRoof;setShowRoof(next);stage.current?.exterior(next)}} style={{border:"1px solid #bdc7b9",background:"white",borderRadius:10,padding:10,cursor:"pointer",color:"#294532"}}>{showRoof?"실내 보기":"건물 외관 보기"}</button>
         <button onClick={()=>stage.current?.reset()} style={{border:"1px solid #bdc7b9",background:"white",borderRadius:10,padding:10,cursor:"pointer",color:"#294532"}}>카메라 초기화</button>
       </div>
-      {space==="temple"&&<button onClick={bow} style={{width:"100%",marginTop:10,padding:"13px 12px",border:0,background:"#496d53",borderRadius:11,color:"white",fontWeight:700,fontSize:14,cursor:"pointer"}}>오체투지 절하기 · Blender 애니메이션</button>}
+      {space==="temple"&&<button disabled={loading||bowing||!!error} onClick={bow} style={{width:"100%",marginTop:10,padding:"13px 12px",border:0,background:"#496d53",borderRadius:11,color:"white",fontWeight:700,fontSize:14,cursor:loading||bowing?"default":"pointer",opacity:(loading||bowing)?0.7:1}}>{bowing?"절하는 중…":"🙏 절하기"}</button>}
       {space==="meditation"&&<div style={{fontSize:12,marginTop:10,color:"#537264"}}>명상 공간 3D 모델을 360도 둘러볼 수 있습니다.</div>}
       <p aria-live="polite" style={{fontSize:11,lineHeight:1.7,color:error?"#a83731":"#60796b",marginBottom:0}}>
         {error??(loading?"3D 모델을 불러오는 중…":lastAction||"모델 로딩 완료 · 마우스로 자유롭게 둘러보세요.")}
       </p>
       <small style={{display:"block",fontSize:10,color:"#718678",marginTop:5}}>{loaded.join(" / ")}</small>
     </aside>
-    <div style={{position:"absolute",bottom:14,right:16,background:"rgba(248,248,240,.92)",borderRadius:12,padding:"9px 12px",fontSize:11,pointerEvents:"none"}}>마우스 드래그: 360° 회전 · 휠: 확대/축소 · 오른쪽 드래그: 이동</div>
+    <div style={{position:"absolute",bottom:14,right:16,background:"rgba(248,248,240,.92)",borderRadius:12,padding:"9px 12px",fontSize:11,pointerEvents:"none"}}>드래그로 둘러보기 · 휠로 확대·축소</div>
   </main>;
 }
