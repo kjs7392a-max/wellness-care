@@ -40,7 +40,7 @@ function prepareVillage(canvas:HTMLCanvasElement,enter:(id:GardenRoom)=>void,onR
  const sun=new T.DirectionalLight("#ffe6bc",2.45);
  sun.position.set(-31,64,42);
  sun.castShadow=true;
- sun.shadow.mapSize.set(2048,2048);
+ sun.shadow.mapSize.set(window.innerWidth<700?1024:2048,window.innerWidth<700?1024:2048);
  Object.assign(sun.shadow.camera,{left:-95,right:95,top:95,bottom:-95,near:1,far:180});
  sun.shadow.bias=-.00018;sun.shadow.normalBias=.055;
  scene.add(sun,sun.target);
@@ -144,6 +144,30 @@ function prepareVillage(canvas:HTMLCanvasElement,enter:(id:GardenRoom)=>void,onR
  const loader=new GLTFLoader();
  let dead=false,frames=0,readyCount=0,started=false,travel:{id:GardenRoom;points:T.Vector3[];index:number}|null=null;
  let follow=false,clock=new T.Clock();
+ // Clicking a visible building (not only its HUD button) starts the same path.
+ const raycaster=new T.Raycaster();
+ const cursor=new T.Vector2();
+ let downX=0,downY=0;
+ const pointerDown=(e:PointerEvent)=>{downX=e.clientX;downY=e.clientY};
+ const pointerUp=(e:PointerEvent)=>{
+   if(travel||Math.hypot(e.clientX-downX,e.clientY-downY)>8)return;
+   const bounds=canvas.getBoundingClientRect();
+   cursor.set((e.clientX-bounds.left)/bounds.width*2-1,-(e.clientY-bounds.top)/bounds.height*2+1);
+   raycaster.setFromCamera(cursor,camera);
+   const visible=Array.from(houses.values());
+   const hits=raycaster.intersectObjects(visible,true);
+   for(const hit of hits){
+     for(const [id,root] of houses){
+       let n:T.Object3D|null=hit.object;
+       while(n){
+         if(n===root){choose(id);return}
+         n=n.parent;
+       }
+     }
+   }
+ };
+ canvas.addEventListener("pointerdown",pointerDown);
+ canvas.addEventListener("pointerup",pointerUp);
  const houses=new Map<GardenRoom,T.Group>();
  for(const site of SITES){
    loader.load(HOUSE_ASSET(site.id),gltf=>{
@@ -202,7 +226,10 @@ function prepareVillage(canvas:HTMLCanvasElement,enter:(id:GardenRoom)=>void,onR
      follow=false;camera.position.set(0,37,73);controls.target.set(0,1,-8);controls.update();
    },
    dispose(){
-     dead=true;cancelAnimationFrame(frames);observer.disconnect();controls.dispose();
+     dead=true;cancelAnimationFrame(frames);observer.disconnect();
+     canvas.removeEventListener("pointerdown",pointerDown);
+     canvas.removeEventListener("pointerup",pointerUp);
+     controls.dispose();
      for(const object of owned){
        object.traverse(o=>{if(o instanceof T.Mesh){
          o.geometry.dispose();
@@ -249,7 +276,7 @@ export default function GardenV3Village({onEnter}:{onEnter:(id:GardenRoom)=>void
    </header>
    <div style={{position:"absolute",bottom:14,left:12,right:12,display:"flex",flexDirection:"column",alignItems:"center",gap:8,pointerEvents:"none"}}>
      <div aria-live="polite" style={{padding:"8px 14px",borderRadius:99,background:"rgba(248,246,235,.90)",fontSize:12,color:error?"#a13f36":"#355640",boxShadow:"0 3px 20px #15382620"}}>
-       {error||(!ready?"정원과 네 건물을 불러오는 중…":going?"캐릭터가 실제 길을 따라 이동 중…":"건물 선택 → 길을 따라 걷기 → 실내 입장")}
+       {error||(!ready?"정원과 네 건물을 불러오는 중…":going?"캐릭터가 실제 길을 따라 이동 중…":"건물이나 아래 공간을 누르면 캐릭터가 걸어가요")}
      </div>
      <nav aria-label="마음정원 건물 선택" style={{width:"min(630px,100%)",padding:10,borderRadius:17,background:"rgba(250,248,238,.94)",boxShadow:"0 5px 26px #13382638",display:"grid",gridTemplateColumns:"repeat(4,minmax(0,1fr))",gap:7,pointerEvents:"auto"}}>
        {SITES.map((s,i)=><button key={s.id} type="button" disabled={!ready||!!going} onClick={()=>choose(s.id)}
@@ -259,7 +286,7 @@ export default function GardenV3Village({onEnter}:{onEnter:(id:GardenRoom)=>void
      </nav>
    </div>
    <div style={{position:"absolute",right:12,top:116,background:"rgba(247,247,237,.91)",borderRadius:12,padding:"8px 10px",color:"#466450",fontSize:11,display:"flex",flexDirection:"column",gap:6}}>
-     <span>드래그: 360° 둘러보기</span><span>휠·두 손가락: 확대/축소</span>
+     <span>건물 클릭: 걸어서 입장</span><span>드래그: 360° 둘러보기</span><span>휠·두 손가락: 확대/축소</span>
      <button type="button" onClick={()=>api.current?.reset()} style={{padding:7,border:"1px solid #c8d1c2",background:"#fffdf8",borderRadius:8,color:"#345440",cursor:"pointer"}}>정원 전체 보기</button>
    </div>
  </main>;
