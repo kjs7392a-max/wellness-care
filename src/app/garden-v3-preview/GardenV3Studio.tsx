@@ -150,7 +150,12 @@ function createScene(
 
   return {
     playBow(){
-      if(!action||!mixer)return false;
+      if(!action||!mixer||!actor)return false;
+      // The view must actually show the knees, head and both hands; a room-wide
+      // shot makes even a correct motion essentially invisible.
+      controls.target.set(actor.position.x,1.05,actor.position.z-.25);
+      camera.position.set(actor.position.x+3.6,2.9,actor.position.z+5.2);
+      controls.update();
       action.stop();action.reset();action.setEffectiveWeight(1);
       action.setEffectiveTimeScale(1);
       action.play();
