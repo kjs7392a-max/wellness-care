@@ -2,6 +2,7 @@ import * as T from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {Chibi} from '../wellness/walk/walk-chibi';
 import {createGardenResidents} from './garden-residents';
+import {buildGardenInterior, type GardenBuilding} from './garden-architecture';
 import {avatarOf} from '../wellness/space-avatars';
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -86,11 +87,29 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
  const ripple=new T.Mesh(rippleGeo,rippleMat);ripple.rotation.x=-Math.PI/2;ripple.position.set(-12,.08,14);ripple.visible=false;worldRoot.add(ripple);
  let rippleAge=100;
  // Buildings and foliage are the exported Blender models, not procedural stand-ins.
- const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);const buildingRoots:T.Group[]=[];let dead=false,active=true,loaded=0,ready=false,avatarGeneration=0;
+ const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);const buildingRoots:T.Group[]=[];const newInteriors=new Map<RoomId,GardenBuilding>();let dead=false,active=true,loaded=0,ready=false,avatarGeneration=0;
  const track=(root:T.Object3D)=>{roots.push(root);root.traverse(o=>{const m=o as T.Mesh;if(m.isMesh){m.castShadow=true;m.receiveShadow=true}})};
  const disposeRoot=(root:T.Object3D)=>{root.traverse(o=>{const m=o as T.Mesh;if(!m.isMesh)return;m.geometry.dispose();for(const mat of Array.isArray(m.material)?m.material:[m.material]){for(const v of Object.values(mat))if(v instanceof T.Texture)v.dispose();mat.dispose()}})};
  const asset=async(name:string)=>{const gltf=await loader.loadAsync('/wellness/village/'+name+'.glb');if(dead){disposeRoot(gltf.scene);throw Error('Disposed')}track(gltf.scene);loaded++;events.loading(loaded,9);return gltf.scene};
- const buildingPromises=PLACES.map(async p=>{const root=await asset(p.id);root.position.set(p.position.x,0,p.position.z);root.rotation.y=p.yaw;root.userData.room=p.id;root.traverse(o=>{o.userData.room=p.id});worldRoot.add(root);buildingRoots.push(root);const interiorLight=new T.PointLight('#ffd4a1',24,17,2);interiorLight.position.set(0,2.7,1);root.add(interiorLight)});
+ const buildingPromises=PLACES.map(async p=>{
+  let root:T.Group;
+  if(opts.pilotVillage){
+    const building=buildGardenInterior(p.id);
+    newInteriors.set(p.id,building);
+    root=building.root;
+    loaded++;events.loading(loaded,9);
+  }else{
+    root=await asset(p.id);
+  }
+  root.position.set(p.position.x,0,p.position.z);root.rotation.y=p.yaw;
+  root.userData.room=p.id;
+  root.traverse(o=>{o.userData.room=p.id});
+  worldRoot.add(root);buildingRoots.push(root);
+  if(!opts.pilotVillage){
+    const interiorLight=new T.PointLight('#ffd4a1',24,17,2);
+    interiorLight.position.set(0,2.7,1);root.add(interiorLight);
+  }
+});
  const trees:[number,number][]=[[-12,28],[13,30],[-17,15],[19,14],[-38,-8],[-39,-29],[-26,-39],[-21,-49],[-2,-51],[9,-52],[27,-49],[36,-35],[44,-18],[43,5],[-36,8],[34,25]];
  const treePromise=Promise.all([asset('maple-gold'),asset('maple-red')]).then(models=>{
   for(let i=0;i<trees.length;i++){const root=models[i%2].clone(true),[x,z]=trees[i];root.position.set(x,height(x,z),z);root.rotation.y=i*1.73;root.scale.setScalar(opts.pilotVillage?.55+(i%3)*.08:.9+(i%3)*.12);worldRoot.add(root)}
@@ -270,6 +289,13 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
    else if(t===1&&posture==='rising'){posture='standing';chosenSeat=null;postureTime=0;play(idleAction,.2);const next=pending;pending=null;next?.();report()}
   }
   const inside=roomAt(position),r=inside?placeOf(inside):null;
+  if(opts.pilotVillage){
+    for(const [id,building] of newInteriors){
+      const cameraInside=id===inside;
+      building.roof.visible=!cameraInside;
+      building.front.visible=!cameraInside;
+    }
+  }
   const lookY=groundY+(chosenSeat?(chosenSeat.floor?.65:1.25):1.45),offset=orbitOffset({yaw,tilt,zoom:opts.pilotVillage&&!r?zoom*2.5:zoom},!!r,!!chosenSeat);
   const desired=new T.Vector3(position.x*villageScale+offset.x,Math.max(groundY+.28,lookY+offset.y),position.z*villageScale+offset.z),look=new T.Vector3(position.x*villageScale,lookY,position.z*villageScale);
   // V2 시범: 착석 때 카메라를 건물 내부의 높은 근거리 시점으로 옮겨
