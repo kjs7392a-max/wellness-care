@@ -51,7 +51,7 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
  const person=new T.Group();person.position.set(START.x,.08,START.z);person.rotation.y=Math.PI;scene.add(person);let avatar:T.Group|null=null,mixer:T.AnimationMixer|null=null,walkAction:T.AnimationAction|null=null,idleAction:T.AnimationAction|null=null,avatarMoving=false;
  let gardenCharacter:Chibi|null=null;
  let sitAction:T.AnimationAction|null=null,seatedAction:T.AnimationAction|null=null,riseAction:T.AnimationAction|null=null,pose:ReturnType<typeof floorPose>|null=null,ritualPose:ReturnType<typeof templePose>|null=null,posture:VillageFrame['posture']='standing',postureTime=0,chosenSeat:Seat|null=null,pending:(()=>void)|null=null,targetSeat:Seat|null=null,turning=false;
- const cursorMat=new T.MeshBasicMaterial({color:'#fff1b6',transparent:true,opacity:.95,depthWrite:false,side:T.DoubleSide});materials.add(cursorMat);const cursorGeo=new T.RingGeometry(.43,.49,48);resources.add(cursorGeo);const cursorRing=new T.Mesh(cursorGeo,cursorMat);cursorRing.rotation.x=-Math.PI/2;cursorRing.visible=false;scene.add(cursorRing);let hovered:Seat|null=null;
+ const cursorMat=new T.MeshBasicMaterial({color:'#fff1b6',transparent:true,opacity:.95,depthWrite:false,side:T.DoubleSide});materials.add(cursorMat);const cursorGeo=new T.RingGeometry(.43,.49,48);resources.add(cursorGeo);const cursorRing=new T.Mesh(cursorGeo,cursorMat);cursorRing.rotation.x=-Math.PI/2;cursorRing.visible=false;/* 위치 선택 링은 더 이상 장면에 추가하지 않는다. */let hovered:Seat|null=null;
  const seatMarkers:T.Mesh[]=[];const markerGeo=new T.RingGeometry(.42,.48,36);resources.add(markerGeo);
  for(const seat of SEATS){const mat=new T.MeshBasicMaterial({color:'#f5df9d',transparent:true,opacity:.8,depthWrite:false,side:T.DoubleSide});materials.add(mat);const marker=new T.Mesh(markerGeo,mat);marker.rotation.x=-Math.PI/2;marker.position.set(seat.point.x,floorHeight(seat.point)+.025,seat.point.z);marker.userData.seat=seat.id;marker.visible=false;scene.add(marker);seatMarkers.push(marker)}
  const avatarAbort=new AbortController();
@@ -97,7 +97,7 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
  function enter(id:RoomId){if(!canEnter(id))return;travel(interiorEntry(id),id);yaw=-placeOf(id).yaw;report()}
  function canEnter(id:RoomId){return ready&&active&&posture==='standing'&&!moving&&keys.size===0&&!roomAt(position)&&nearbyRoom(position)===id}
  function sitHere(){if(!ready||!active)return;const seat=cursorSeat(position);if(seat)chooseSeat(seat)}
- function chooseSeat(seat:Seat){afterStanding(()=>{const path=cursorPath(position,seat);if(!path.length)return;destination=roomAt(seat.point);route=path;index=0;moving=true;targetSeat=seat;turning=false;keys.clear();cursorRing.position.set(seat.point.x,seat.number?seat.hipHeight-.13:floorHeight(seat.point)+.035,seat.point.z);cursorRing.visible=true;report()})}
+ function chooseSeat(seat:Seat){afterStanding(()=>{const path=cursorPath(position,seat);if(!path.length)return;destination=roomAt(seat.point);route=path;index=0;moving=true;targetSeat=seat;turning=false;keys.clear();cursorRing.position.set(seat.point.x,seat.number?seat.hipHeight-.13:floorHeight(seat.point)+.035,seat.point.z);cursorRing.visible=false;report()})}
  function sit(id:string){
   const seat=seatOf(id);if(!ready||!active||!seat||roomAt(position)!==seat.room)return;
   position={...seat.point};route=[];index=0;moving=false;destination=seat.room;
@@ -134,7 +134,7 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   if(!hovered){plane.constant=-floorHeight(position);if(!raycaster.ray.intersectPlane(plane,hit))return;const point={x:hit.x,z:hit.z};if(Math.abs(floorHeight(point)-hit.y)>.3||picked&&picked.distance<camera.position.distanceTo(hit)-.2)return;hovered=cursorSeat(point)}
   if(hovered){cursorRing.position.set(hovered.point.x,hovered.number?hovered.hipHeight-.13:floorHeight(hovered.point)+.035,hovered.point.z);cursorRing.visible=true;canvas.style.cursor='pointer'}else canvas.style.cursor='grab';
  }
- const pointerMove=(e:PointerEvent)=>{if(dragging&&Math.hypot(e.clientX-downX,e.clientY-downY)>5){didDrag=true;cursorRing.visible=false;hovered=null;const orbit=dragOrbit({yaw,tilt,zoom},e.clientX-lastX,e.clientY-lastY);yaw=orbit.yaw;tilt=orbit.tilt;lastX=e.clientX;lastY=e.clientY}else hover(e)};
+ const pointerMove=(e:PointerEvent)=>{if(dragging&&Math.hypot(e.clientX-downX,e.clientY-downY)>5){didDrag=true;cursorRing.visible=false;hovered=null;const orbit=dragOrbit({yaw,tilt,zoom},e.clientX-lastX,e.clientY-lastY);yaw=orbit.yaw;tilt=orbit.tilt;lastX=e.clientX;lastY=e.clientY}else canvas.style.cursor='default'};
  const up=(e:PointerEvent)=>{dragging=false;if(!ready||!active||didDrag)return;
   // 바닥 클릭으로 이동 좌표를 지정하지 않는다. 건물 선택만 허용.
   const b=canvas.getBoundingClientRect();raycaster.setFromCamera(new T.Vector2((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1),camera);
