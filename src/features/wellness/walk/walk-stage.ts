@@ -16,7 +16,7 @@ import { Walk2DCharacter } from "./Walk2DCharacter";
 import { FOREST_PATH, NEAR_DIST, SIDE_OFFSET, WALK_SPEED, distToPolyline, lookKey, treeSpots, type BackgroundId, type LookColors } from "./walk-flow";
 
 export interface ScreenPt { x: number; y: number }
-export interface WalkHeads { me: ScreenPt | null; counselor: ScreenPt | null }
+export interface WalkHeads { me: ScreenPt | null; counselor: ScreenPt | null; meFoot?: ScreenPt | null; counselorFoot?: ScreenPt | null }
 export interface WalkStage {
   /** 내 모습 — colors = 꾸미기 색(머리·윗옷) */
   setMe(a: AvatarId, colors?: LookColors): void;
@@ -628,6 +628,8 @@ export function createWalkStage(canvas: HTMLCanvasElement, onFrame: (h: WalkHead
         : new Chibi(avatar, avatarOf(avatar)!, { hair: colors?.hair, top: colors?.top, age: colors?.age, style: colors?.style });
       this.chibi.speed = WALK_SPEED;
       this.holder.add(this.chibi.root); scene.add(this.holder);
+      // 2.5D 시험판은 DOM 이미지가 동일한 위치에 표시된다. 3D 텍스처 렌더에 의존하지 않는다.
+      if (opts.illustrated) this.chibi.root.visible = false;
     }
     show(v: boolean) { this.shown = v; this.holder.visible = v; }
     place(p: THREE.Vector3, yaw: number) { this.holder.position.copy(p); this.yaw = this.wantYaw = yaw; this.move = null; this.timer = null; this.pathWalking = false; this.chibi.pose.seated = false; this.chibi.pose.floor = false; }
@@ -653,6 +655,7 @@ export function createWalkStage(canvas: HTMLCanvasElement, onFrame: (h: WalkHead
       this.chibi.update(dt);
     }
     headPt(): THREE.Vector3 | null { return this.holder.visible ? this.chibi.headTop() : null; }
+    footPt(): THREE.Vector3 | null { return this.holder.visible ? this.holder.position.clone().add(new THREE.Vector3(0,0.02,0)) : null; }
     remove() { scene.remove(this.holder); this.chibi.dispose(); }
   }
 
@@ -798,7 +801,9 @@ export function createWalkStage(canvas: HTMLCanvasElement, onFrame: (h: WalkHead
     motes.g.attributes.position.needsUpdate = true;
     motes.p.visible = camMode !== "door";
     renderer.render(scene, cam);
-    onFrame({ me: project(me?.headPt() ?? null), counselor: project(co?.headPt() ?? null) });
+    onFrame({ me: project(me?.headPt() ?? null), counselor: project(co?.headPt() ?? null),
+      meFoot: opts.illustrated ? project(me?.footPt() ?? null) : null,
+      counselorFoot: opts.illustrated ? project(co?.footPt() ?? null) : null });
   };
 
   const stage: WalkStage = {
