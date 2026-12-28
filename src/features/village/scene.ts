@@ -18,12 +18,19 @@ export interface VillageStage{go(id:RoomId):void;visitLandmark(id:'pond'|'wish-s
 export interface VillageEvents{frame(value:VillageFrame):void;labels(value:LabelPoint[]):void;loading(done:number,total:number):void;ready():void;error():void}
 export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avatarId='haneul',opts:{pilotVillage?:boolean}={}):VillageStage{
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.95;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
- const scene=new T.Scene();scene.background=new T.Color('#70838b');scene.fog=new T.Fog('#70838b',65,145);const camera=new T.PerspectiveCamera(48,1,.1,200);
+ const scene=new T.Scene();scene.background=new T.Color('#829aa0');scene.fog=new T.Fog('#829aa0',opts.pilotVillage?160:65,opts.pilotVillage?400:145);const camera=new T.PerspectiveCamera(opts.pilotVillage?54:48,1,.1,opts.pilotVillage?550:200);
  scene.add(new T.HemisphereLight('#e8e5d5','#3f5143',1.65));const sun=new T.DirectionalLight('#ffdfad',2.5);sun.position.set(-32,55,25);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-65,right:65,top:65,bottom:-65,near:1,far:150});sun.shadow.normalBias=.06;scene.add(sun,sun.target);
+ // Preview only: enlarge the world *around* the existing-size characters.
+ // This includes actual building meshes, interiors, paths, foliage and seat geometry.
+ const villageScale=opts.pilotVillage?2.35:1;
+ const villageHeightScale=opts.pilotVillage?1.18:1;
+ // Expand the footprint, not the height of pews, doors and furniture.
+ const worldRoot=new T.Group();worldRoot.scale.set(villageScale,villageHeightScale,villageScale);scene.add(worldRoot);
+ if(opts.pilotVillage){Object.assign(sun.shadow.camera,{left:-180,right:180,top:180,bottom:-180,far:350});sun.shadow.camera.updateProjectionMatrix();}
  const pmrem=new T.PMREMGenerator(renderer),envScene=new RoomEnvironment(),env=pmrem.fromScene(envScene,.04);scene.environment=env.texture;scene.environmentIntensity=.32;envScene.dispose();pmrem.dispose();
  const resources=new Set<T.BufferGeometry>(),materials=new Set<T.Material>(),textures=new Set<T.Texture>(),roots:T.Object3D[]=[];
  const material=(color:string,roughness=.9)=>{const m=new T.MeshStandardMaterial({color,roughness});materials.add(m);return m};
- const add=(geometry:T.BufferGeometry,mat:T.Material,parent:T.Object3D=scene)=>{resources.add(geometry);const mesh=new T.Mesh(geometry,mat);parent.add(mesh);mesh.receiveShadow=true;return mesh};
+ const add=(geometry:T.BufferGeometry,mat:T.Material,parent:T.Object3D=worldRoot)=>{resources.add(geometry);const mesh=new T.Mesh(geometry,mat);parent.add(mesh);mesh.receiveShadow=true;return mesh};
  let seed=905;const random=()=>{seed=seed*16807%2147483647;return (seed-1)/2147483646};
  function grain(base:string,repeat:number){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d')!;g.fillStyle=base;g.fillRect(0,0,256,256);for(let i=0;i<15000;i++){g.globalAlpha=.08+random()*.16;g.fillStyle=i%2?'#e6ddbc':'#243429';const s=.5+random()*2;g.fillRect(random()*256,random()*256,s,s)}g.globalAlpha=1;const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(repeat,repeat);tex.anisotropy=4;textures.add(tex);return tex}
  const groundMat=material('#bbbd9b');groundMat.map=grain('#596446',65);const groundGeo=new T.PlaneGeometry(190,190,80,80);groundGeo.rotateX(-Math.PI/2);groundGeo.translate(0,-.065,-10);const gp=groundGeo.getAttribute('position');
@@ -32,17 +39,17 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
  const pathMat=material('#e1d5b8');pathMat.map=grain('#a89f85',1);pathMat.bumpMap=pathMat.map;pathMat.bumpScale=.025;
  for(const [a,b]of OUTDOOR_EDGES){const p=NODES[a],q=NODES[b],d=distance(p,q),dx=(q.x-p.x)/d,dz=(q.z-p.z)/d,w=1.8;const vs=[p.x-dz*w,.015,p.z+dx*w,p.x+dz*w,.015,p.z-dx*w,q.x-dz*w,.015,q.z+dx*w,q.x+dz*w,.015,q.z-dx*w];const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(vs,3));geo.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,0,d/4,1,d/4],2));geo.setIndex([0,2,1,1,2,3]);geo.computeVertexNormals();add(geo,pathMat)}
  const plaza=add(new T.CircleGeometry(7,64),pathMat);plaza.rotation.x=-Math.PI/2;plaza.position.set(0,.02,4);
- const stoneMat=material('#8f9483'),dummy=new T.Object3D(),kerbGeo=new T.BoxGeometry(.45,.18,.32);resources.add(kerbGeo);const kerbs=new T.InstancedMesh(kerbGeo,stoneMat,1200);kerbs.castShadow=true;kerbs.receiveShadow=true;scene.add(kerbs);let ki=0;
+ const stoneMat=material('#8f9483'),dummy=new T.Object3D(),kerbGeo=new T.BoxGeometry(.45,.18,.32);resources.add(kerbGeo);const kerbs=new T.InstancedMesh(kerbGeo,stoneMat,1200);kerbs.castShadow=true;kerbs.receiveShadow=true;worldRoot.add(kerbs);let ki=0;
  for(const [a,b]of OUTDOOR_EDGES){const p=NODES[a],q=NODES[b],len=distance(p,q),dx=(q.x-p.x)/len,dz=(q.z-p.z)/len;for(let t=0;t<len;t+=.55)for(const side of [-1,1]){const x=p.x+dx*t-dz*2*side,z=p.z+dz*t+dx*2*side;if(distance({x,z},NODES.plaza)<7||ki>=1200)continue;dummy.position.set(x,.04,z);dummy.rotation.set(0,Math.atan2(dx,dz)+Math.PI/2,0);dummy.scale.set(1,1,1);dummy.updateMatrix();kerbs.setMatrixAt(ki++,dummy.matrix)}}kerbs.count=ki;
  // A quiet pond sits clear of the walking network.
  const pondMat=material('#526d65',.16);pondMat.metalness=.25;const pond=add(new T.CircleGeometry(3.7,48),pondMat);pond.rotation.x=-Math.PI/2;pond.scale.y=1.25;pond.position.set(-12,.04,14);
- const rockGeo=new T.DodecahedronGeometry(1,1);resources.add(rockGeo);const pondRocks=new T.InstancedMesh(rockGeo,stoneMat,30);scene.add(pondRocks);for(let i=0;i<30;i++){const a=i/30*Math.PI*2;dummy.position.set(-12+Math.cos(a)*3.9,.12,14+Math.sin(a)*4.8);dummy.scale.set(.4+random()*.3,.22+random()*.14,.4+random()*.25);dummy.rotation.set(random(),random()*6,random());dummy.updateMatrix();pondRocks.setMatrixAt(i,dummy.matrix)}
- const grassMat=material('#738053'),bladeGeo=new T.ConeGeometry(.035,.3,3);resources.add(bladeGeo);const grass=new T.InstancedMesh(bladeGeo,grassMat,3600);scene.add(grass);let gi=0;
+ const rockGeo=new T.DodecahedronGeometry(1,1);resources.add(rockGeo);const pondRocks=new T.InstancedMesh(rockGeo,stoneMat,30);worldRoot.add(pondRocks);for(let i=0;i<30;i++){const a=i/30*Math.PI*2;dummy.position.set(-12+Math.cos(a)*3.9,.12,14+Math.sin(a)*4.8);dummy.scale.set(.4+random()*.3,.22+random()*.14,.4+random()*.25);dummy.rotation.set(random(),random()*6,random());dummy.updateMatrix();pondRocks.setMatrixAt(i,dummy.matrix)}
+ const grassMat=material('#738053'),bladeGeo=new T.ConeGeometry(.035,.3,3);resources.add(bladeGeo);const grass=new T.InstancedMesh(bladeGeo,grassMat,3600);worldRoot.add(grass);let gi=0;
  for(let i=0;i<3600;i++){const x=(random()-.5)*105,z=35-random()*100;if(walkable({x,z})||PLACES.some(p=>distance(p.position,{x,z})<9))continue;dummy.position.set(x,height(x,z)+.08,z);dummy.scale.setScalar(.6+random()*.8);dummy.rotation.set(0,random()*6,0);dummy.updateMatrix();grass.setMatrixAt(gi++,dummy.matrix)}grass.count=gi;
 
  // ---- 마음정원 마을: 경관 요소. 건물 모델/충돌/좌석은 변경하지 않는다. ----
  const pathFlowerColors=['#f7e6a5','#d7b6ca','#fff3dc','#b9caa2','#e3ab82'];
- const flowers=new T.Group();scene.add(flowers);
+ const flowers=new T.Group();worldRoot.add(flowers);
  const flowerMats=pathFlowerColors.map(c=>material(c));
  const stemMat=material('#55744b'),leafMat=material('#799463'),woodMat=material('#72553a');
  const petalGeo=new T.SphereGeometry(.16,7,5),stemGeo=new T.CylinderGeometry(.018,.025,.34,5);
@@ -63,33 +70,50 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
  // 동선을 방해하지 않는 정원 쉼터와 작은 벤치들.
  const benchLeg=material('#555a4d');
  for(const [x,z,angle] of [[-6,7,.5],[10,-5,-.7],[-15,-8,.3],[17,6,-.5]]){
-  const group=new T.Group();group.position.set(x,.02,z);group.rotation.y=angle;scene.add(group);
+  const group=new T.Group();group.position.set(x,.02,z);group.rotation.y=angle;worldRoot.add(group);
   const seat=add(new T.BoxGeometry(2.15,.18,.6),woodMat,group);seat.position.y=.55;seat.castShadow=true;
   const back=add(new T.BoxGeometry(2.15,.75,.14),woodMat,group);back.position.set(0,1,-.32);back.castShadow=true;
   for(const side of [-.78,.78]){const leg=add(new T.BoxGeometry(.12,.55,.42),benchLeg,group);leg.position.set(side,.27,0)}
  }
  // 소원 비석: 정원의 공용 명소. 특정 종교의 상징으로 한정하지 않는다.
- const wishStone=new T.Group();wishStone.position.set(7,0,8.1);scene.add(wishStone);
+ const wishStone=new T.Group();wishStone.position.set(7,0,8.1);worldRoot.add(wishStone);
  const pedestal=add(new T.CylinderGeometry(.95,1.15,.25,8),stoneMat,wishStone);pedestal.position.y=.13;
  const inscription=add(new T.DodecahedronGeometry(.9,1),material('#b3b1a1'),wishStone);inscription.position.y=1.10;inscription.scale.set(.88,1.35,.53);inscription.castShadow=true;
  const wishRing=add(new T.TorusGeometry(1.25,.035,5,40),material('#bfa670'),wishStone);wishRing.rotation.x=-Math.PI/2;wishRing.position.y=.04;
  // 연못에 동전을 던지면 물결이 퍼지는 짧은 시각 효과.
  const rippleMat=new T.MeshBasicMaterial({color:'#f6edcb',transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false});materials.add(rippleMat);
  const rippleGeo=new T.RingGeometry(.92,1.01,64);resources.add(rippleGeo);
- const ripple=new T.Mesh(rippleGeo,rippleMat);ripple.rotation.x=-Math.PI/2;ripple.position.set(-12,.08,14);ripple.visible=false;scene.add(ripple);
+ const ripple=new T.Mesh(rippleGeo,rippleMat);ripple.rotation.x=-Math.PI/2;ripple.position.set(-12,.08,14);ripple.visible=false;worldRoot.add(ripple);
  let rippleAge=100;
  // Buildings and foliage are the exported Blender models, not procedural stand-ins.
  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);const buildingRoots:T.Group[]=[];let dead=false,active=true,loaded=0,ready=false,avatarGeneration=0;
  const track=(root:T.Object3D)=>{roots.push(root);root.traverse(o=>{const m=o as T.Mesh;if(m.isMesh){m.castShadow=true;m.receiveShadow=true}})};
  const disposeRoot=(root:T.Object3D)=>{root.traverse(o=>{const m=o as T.Mesh;if(!m.isMesh)return;m.geometry.dispose();for(const mat of Array.isArray(m.material)?m.material:[m.material]){for(const v of Object.values(mat))if(v instanceof T.Texture)v.dispose();mat.dispose()}})};
  const asset=async(name:string)=>{const gltf=await loader.loadAsync('/wellness/village/'+name+'.glb');if(dead){disposeRoot(gltf.scene);throw Error('Disposed')}track(gltf.scene);loaded++;events.loading(loaded,9);return gltf.scene};
- const buildingPromises=PLACES.map(async p=>{const root=await asset(p.id);root.position.set(p.position.x,0,p.position.z);root.rotation.y=p.yaw;root.userData.room=p.id;root.traverse(o=>{o.userData.room=p.id});scene.add(root);buildingRoots.push(root);const interiorLight=new T.PointLight('#ffd4a1',24,17,2);interiorLight.position.set(0,2.7,1);root.add(interiorLight)});
+ const buildingPromises=PLACES.map(async p=>{const root=await asset(p.id);root.position.set(p.position.x,0,p.position.z);root.rotation.y=p.yaw;root.userData.room=p.id;root.traverse(o=>{o.userData.room=p.id});worldRoot.add(root);buildingRoots.push(root);const interiorLight=new T.PointLight('#ffd4a1',24,17,2);interiorLight.position.set(0,2.7,1);root.add(interiorLight)});
  const trees:[number,number][]=[[-12,28],[13,30],[-17,15],[19,14],[-38,-8],[-39,-29],[-26,-39],[-21,-49],[-2,-51],[9,-52],[27,-49],[36,-35],[44,-18],[43,5],[-36,8],[34,25]];
- const treePromise=Promise.all([asset('maple-gold'),asset('maple-red')]).then(models=>{for(let i=0;i<trees.length;i++){const root=models[i%2].clone(true),[x,z]=trees[i];root.position.set(x,height(x,z),z);root.rotation.y=i*1.73;root.scale.setScalar(.9+(i%3)*.12);scene.add(root)}});
- const lampPromise=asset('garden-lamp').then(model=>{const positions:Point[]=[];for(const [a,b]of OUTDOOR_EDGES){const p=NODES[a],q=NODES[b],len=distance(p,q);for(let t=3;t<len-2;t+=9){const dx=(q.x-p.x)/len,dz=(q.z-p.z)/len;positions.push({x:p.x+dx*t-dz*2.4,z:p.z+dz*t+dx*2.4})}}for(const p of positions){const root=model.clone(true);root.position.set(p.x,0,p.z);scene.add(root);const light=new T.PointLight('#ffd19a',2.4,5,2);light.position.set(p.x,1.1,p.z);scene.add(light)}});
- const gatePromise=asset('garden-gate').then(root=>{root.position.set(0,0,26);scene.add(root)});
- const residents=opts.pilotVillage?createGardenResidents(scene):null;
- const person=new T.Group();person.position.set(START.x,.08,START.z);person.rotation.y=Math.PI;scene.add(person);let avatar:T.Group|null=null,mixer:T.AnimationMixer|null=null,walkAction:T.AnimationAction|null=null,idleAction:T.AnimationAction|null=null,avatarMoving=false;
+ const treePromise=Promise.all([asset('maple-gold'),asset('maple-red')]).then(models=>{
+  for(let i=0;i<trees.length;i++){const root=models[i%2].clone(true),[x,z]=trees[i];root.position.set(x,height(x,z),z);root.rotation.y=i*1.73;root.scale.setScalar(opts.pilotVillage?.55+(i%3)*.08:.9+(i%3)*.12);worldRoot.add(root)}
+  // The original sixteen trees looked sparse. A surrounding canopy creates depth,
+  // while preserving walkable routes, the wishing pond, building yards and plazas.
+  if(opts.pilotVillage){
+   const placed:{x:number;z:number}[]=[];
+   for(let i=0;i<850&&placed.length<68;i++){
+    const x=(random()-.5)*100,z=32-random()*103,p={x,z};
+    if(walkable(p)||distance(p,NODES.plaza)<11||distance(p,{x:-12,z:14})<8)continue;
+    if(PLACES.some(site=>distance(p,site.position)<11)||placed.some(q=>distance(q,p)<3.5))continue;
+    const root=models[placed.length%2].clone(true);
+    root.position.set(x,height(x,z),z);
+    root.rotation.y=random()*Math.PI*2;
+    root.scale.setScalar(.55+random()*.32);
+    worldRoot.add(root);placed.push(p);
+   }
+  }
+ });
+ const lampPromise=asset('garden-lamp').then(model=>{const positions:Point[]=[];for(const [a,b]of OUTDOOR_EDGES){const p=NODES[a],q=NODES[b],len=distance(p,q);for(let t=3;t<len-2;t+=9){const dx=(q.x-p.x)/len,dz=(q.z-p.z)/len;positions.push({x:p.x+dx*t-dz*2.4,z:p.z+dz*t+dx*2.4})}}for(const p of positions){const root=model.clone(true);root.position.set(p.x,0,p.z);worldRoot.add(root);const light=new T.PointLight('#ffd19a',2.4,5,2);light.position.set(p.x,1.1,p.z);worldRoot.add(light)}});
+ const gatePromise=asset('garden-gate').then(root=>{root.position.set(0,0,26);worldRoot.add(root)});
+ const residents=opts.pilotVillage?createGardenResidents(scene,villageScale,villageHeightScale):null;
+ const person=new T.Group();person.position.set(START.x*villageScale,.08,START.z*villageScale);person.rotation.y=Math.PI;scene.add(person);let avatar:T.Group|null=null,mixer:T.AnimationMixer|null=null,walkAction:T.AnimationAction|null=null,idleAction:T.AnimationAction|null=null,avatarMoving=false;
  let gardenCharacter:Chibi|null=null;
  let sitAction:T.AnimationAction|null=null,seatedAction:T.AnimationAction|null=null,riseAction:T.AnimationAction|null=null,pose:ReturnType<typeof floorPose>|null=null,ritualPose:ReturnType<typeof templePose>|null=null,posture:VillageFrame['posture']='standing',postureTime=0,chosenSeat:Seat|null=null,pending:(()=>void)|null=null,targetSeat:Seat|null=null,turning=false;
  const cursorMat=new T.MeshBasicMaterial({color:'#fff1b6',transparent:true,opacity:.95,depthWrite:false,side:T.DoubleSide});materials.add(cursorMat);const cursorGeo=new T.RingGeometry(.43,.49,48);resources.add(cursorGeo);const cursorRing=new T.Mesh(cursorGeo,cursorMat);cursorRing.rotation.x=-Math.PI/2;cursorRing.visible=false;/* 위치 선택 링은 더 이상 장면에 추가하지 않는다. */let hovered:Seat|null=null;
@@ -215,11 +239,11 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
  const keydown=(e:KeyboardEvent)=>{if(!active||!ready||e.metaKey||e.ctrlKey||e.altKey||(e.target as HTMLElement)?.closest('input,textarea,select,[contenteditable="true"]'))return;const key=keyName(e.key);if(key){e.preventDefault();if(posture!=='standing'){stand();return}keys.add(key);moving=false;route=[];index=0;destination=null;targetSeat=null;turning=false;pending=null}else if(e.key==='Escape')pause()};const keyup=(e:KeyboardEvent)=>{const key=keyName(e.key);if(key)keys.delete(key)};
  const blur=()=>pause(),visibility=()=>{if(document.hidden)pause()},lost=(e:Event)=>{e.preventDefault();pause();events.error()};
  canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',pointerMove);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',cancelPointer);canvas.addEventListener('pointerleave',cancelPointer);canvas.addEventListener('wheel',wheel,{passive:false});canvas.addEventListener('webglcontextlost',lost);window.addEventListener('keydown',keydown);window.addEventListener('keyup',keyup);window.addEventListener('blur',blur);document.addEventListener('visibilitychange',visibility);
- camera.position.set(0,4.3,START.z+zoom);camera.lookAt(0,1.6,START.z-5);
+ camera.position.set(0,opts.pilotVillage?10:4.3,START.z*villageScale+(opts.pilotVillage?18:zoom));camera.lookAt(0,1.6,START.z*villageScale-5);
  function draw(now:number){if(dead)return;const dt=Math.min((now-last)/1000,.06);last=now;if(active&&!document.hidden){let didMove=false;const before={...position};
   if(ready&&posture==='standing'&&keys.size){let x=0,z=0;if(keys.has('forward')){x+=Math.sin(yaw);z-=Math.cos(yaw)}if(keys.has('back')){x-=Math.sin(yaw);z+=Math.cos(yaw)}if(keys.has('left')){x-=Math.cos(yaw);z-=Math.sin(yaw)}if(keys.has('right')){x+=Math.cos(yaw);z+=Math.sin(yaw)}const length=Math.hypot(x,z);if(length){const next={x:position.x+x/length*dt*2.4,z:position.z+z/length*dt*2.4};if(freeFloor(next))position=next}}
-  else if(ready&&posture==='standing'&&moving){while(index<route.length&&distance(position,route[index])<.06)index++;if(index>=route.length){moving=false;if(targetSeat)turning=true;if(landmarkTarget){landmark=landmarkTarget;landmarkTarget=null;report()}}else{const step=moveToward(position,route[index],dt,destination?9:4.5);position=step.point;if(step.done)index++}}
-  didMove=distance(before,position)>.0001;const groundY=floorHeight(position);person.position.set(position.x,groundY+.02,position.z);if(didMove)person.rotation.y=Math.atan2(position.x-before.x,position.z-before.z);
+  else if(ready&&posture==='standing'&&moving){while(index<route.length&&distance(position,route[index])<.06)index++;if(index>=route.length){moving=false;if(targetSeat)turning=true;if(landmarkTarget){landmark=landmarkTarget;landmarkTarget=null;report()}}else{const step=moveToward(position,route[index],dt,opts.pilotVillage?3.7:destination?9:4.5);position=step.point;if(step.done)index++}}
+  didMove=distance(before,position)>.0001;const groundY=floorHeight(position)*villageHeightScale;const seatLift=chosenSeat&&opts.pilotVillage?Math.max(0,chosenSeat.hipHeight*villageHeightScale-groundY-.55):0;person.position.set(position.x*villageScale,groundY+.02+seatLift,position.z*villageScale);if(didMove)person.rotation.y=Math.atan2(position.x-before.x,position.z-before.z);
   if(turning&&targetSeat&&posture==='standing'){
    const delta=T.MathUtils.euclideanModulo(targetSeat.yaw-person.rotation.y+Math.PI,Math.PI*2)-Math.PI;person.rotation.y+=delta*Math.min(1,dt*7);
    if(Math.abs(delta)<.035){person.rotation.y=targetSeat.yaw;chosenSeat=targetSeat;targetSeat=null;turning=false;posture=ritualFor(roomAt(position))?'praying':'sitting';postureTime=0;play(posture==='praying'?idleAction:chosenSeat.floor?seatedAction:sitAction,posture==='praying'?.25:chosenSeat.floor?1.6:.25);report()}
@@ -246,22 +270,24 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
    else if(t===1&&posture==='rising'){posture='standing';chosenSeat=null;postureTime=0;play(idleAction,.2);const next=pending;pending=null;next?.();report()}
   }
   const inside=roomAt(position),r=inside?placeOf(inside):null;
-  const lookY=groundY+(chosenSeat?(chosenSeat.floor?.65:1.25):1.45),offset=orbitOffset({yaw,tilt,zoom},!!r,!!chosenSeat);
-  const desired=new T.Vector3(position.x+offset.x,Math.max(groundY+.28,lookY+offset.y),position.z+offset.z),look=new T.Vector3(position.x,lookY,position.z);
+  const lookY=groundY+(chosenSeat?(chosenSeat.floor?.65:1.25):1.45),offset=orbitOffset({yaw,tilt,zoom:opts.pilotVillage&&!r?zoom*2.5:zoom},!!r,!!chosenSeat);
+  const desired=new T.Vector3(position.x*villageScale+offset.x,Math.max(groundY+.28,lookY+offset.y),position.z*villageScale+offset.z),look=new T.Vector3(position.x*villageScale,lookY,position.z*villageScale);
   // V2 시범: 착석 때 카메라를 건물 내부의 높은 근거리 시점으로 옮겨
   // 벽 밖에서 실내를 보는 기존 카메라 문제를 완화한다.
   if(opts.pilotVillage&&inside&&chosenSeat){
     const building=placeOf(inside);
     const c=Math.cos(building.yaw),sin=Math.sin(building.yaw);
-    const offsetX=1.15,offsetZ=1.2;
-    desired.set(position.x+offsetX*c+offsetZ*sin,groundY+3.0,position.z-offsetX*sin+offsetZ*c);
-    look.set(position.x,groundY+1.0,position.z);
+    // A deliberate wide 3/4 interior shot rather than a face-sized closeup.
+    // Keep the camera within the newly expanded floor plan.
+    const offsetX=3.0,offsetZ=-4.2;
+    desired.set(position.x*villageScale+offsetX*c+offsetZ*sin,groundY+3.55,position.z*villageScale-offsetX*sin+offsetZ*c);
+    look.set(position.x*villageScale,groundY+1.1,position.z*villageScale);
   }
   // Stop the camera before walls/roof instead of switching to another room scene.
-  const eye=new T.Vector3(position.x,groundY+(r?2.25:1.8),position.z),direction=desired.clone().sub(eye),length=direction.length();raycaster.set(eye,direction.normalize());raycaster.far=length;const obstruction=opts.pilotVillage&&inside&&chosenSeat?undefined:raycaster.intersectObjects(buildingRoots,true).find(h=>h.distance>.12);if(obstruction)desired.copy(eye).addScaledVector(direction,Math.max(.25,obstruction.distance-.2));raycaster.far=Infinity;
+  const eye=new T.Vector3(position.x*villageScale,groundY+(r?2.25:1.8),position.z*villageScale),direction=desired.clone().sub(eye),length=direction.length();raycaster.set(eye,direction.normalize());raycaster.far=length;const obstruction=opts.pilotVillage&&inside&&chosenSeat?undefined:raycaster.intersectObjects(buildingRoots,true).find(h=>h.distance>.12);if(obstruction)desired.copy(eye).addScaledVector(direction,Math.max(.25,obstruction.distance-.2));raycaster.far=Infinity;
   camera.position.lerp(desired,1-Math.exp(-dt*6));camera.lookAt(look);if(avatar)avatar.visible=camera.position.distanceTo(look)>.85;
   for(const marker of seatMarkers)marker.visible=false;
-  const rect=canvas.getBoundingClientRect();events.labels([...PLACES.map(p=>{const v=new T.Vector3(p.position.x,p.labelHeight,p.position.z).project(camera);return {id:p.id,x:(v.x*.5+.5)*rect.width,y:(-.5*v.y+.5)*rect.height,visible:!inside&&v.z>-1&&v.z<1&&v.x>-1.3&&v.x<1.3&&v.y>-1.3&&v.y<1.3}}),...SEATS.map(s=>{const v=new T.Vector3(s.point.x,s.hipHeight+.25,s.point.z).project(camera);return {id:s.room,seat:s.id,x:(v.x*.5+.5)*rect.width,y:(-.5*v.y+.5)*rect.height,visible:s.room===inside&&posture==='standing'&&v.z>-1&&v.z<1&&Math.abs(v.x)<1&&Math.abs(v.y)<.9}})]);
+  const rect=canvas.getBoundingClientRect();events.labels([...PLACES.map(p=>{const v=new T.Vector3(p.position.x*villageScale,p.labelHeight*villageHeightScale,p.position.z*villageScale).project(camera);return {id:p.id,x:(v.x*.5+.5)*rect.width,y:(-.5*v.y+.5)*rect.height,visible:!inside&&v.z>-1&&v.z<1&&v.x>-1.3&&v.x<1.3&&v.y>-1.3&&v.y<1.3}}),...SEATS.map(s=>{const v=new T.Vector3(s.point.x*villageScale,(s.hipHeight+.25)*villageHeightScale,s.point.z*villageScale).project(camera);return {id:s.room,seat:s.id,x:(v.x*.5+.5)*rect.width,y:(-.5*v.y+.5)*rect.height,visible:s.room===inside&&posture==='standing'&&v.z>-1&&v.z<1&&Math.abs(v.x)<1&&Math.abs(v.y)<.9}})]);
   if(now-lastReport>150){report();lastReport=now}renderer.render(scene,camera)}frame=requestAnimationFrame(draw)}frame=requestAnimationFrame(draw);
  return {go,visitLandmark,tossCoin,enter,sit,autoSeat,stand,exit,sitHere,pause,resume(){if(ready&&active&&route.length&&index<route.length){moving=true;report()}},setActive(on){active=on;if(!on)pause();else resize()},canEnter,manual(key,on){if(on&&ready&&active){if(posture!=='standing'){stand();return}targetSeat=null;turning=false;keys.add(key);moving=false;destination=null;route=[];index=0}else keys.delete(key)},setAvatar(id){void setAvatar(id)},dispose(){dead=true;avatarGeneration++;avatarAbort.abort();cancelAnimationFrame(frame);observer.disconnect();canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',cancelPointer);canvas.removeEventListener('pointerleave',cancelPointer);canvas.removeEventListener('wheel',wheel);canvas.removeEventListener('webglcontextlost',lost);window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',blur);document.removeEventListener('visibilitychange',visibility);mixer?.stopAllAction();if(avatar)mixer?.uncacheRoot(avatar);gardenCharacter?.dispose();residents?.dispose();scene.traverse(o=>{const m=o as T.Mesh;if(m.isMesh){resources.add(m.geometry);for(const mat of Array.isArray(m.material)?m.material:[m.material]){materials.add(mat);for(const v of Object.values(mat))if(v instanceof T.Texture)textures.add(v)}}});for(const g of resources)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();env.dispose();renderer.dispose()}};
 }
