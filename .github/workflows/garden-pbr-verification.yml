@@ -1,0 +1,16 @@
+name: Garden PBR test and build
+on:
+  push:
+    branches: [feature/garden-v2-pbr-materials-pass]
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npx vitest run src/features/village/garden-pbr-materials.test.ts src/features/village/garden-architecture.test.ts
+      - run: npm run build
