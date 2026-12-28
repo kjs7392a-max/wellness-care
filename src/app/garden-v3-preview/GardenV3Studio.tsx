@@ -171,8 +171,8 @@ function createScene(
         // One short original-style bow: upright, bend, upright.
         const progress=Math.min(1,bowAge/2.6);
         const bend=Math.sin(Math.PI*progress)**2;
-        templeChibi.root.rotation.x=-bend*.68;
-        if(progress>=1){bowAge=-1;templeChibi.root.rotation.x=0;onBowFinished()}
+        templeChibi.pose.simpleBow=bend;
+        if(progress>=1){bowAge=-1;templeChibi.pose.simpleBow=0;onBowFinished()}
       }
     }
     controls.update();
@@ -275,7 +275,7 @@ export default function GardenV3Studio(){
     <header style={{position:"absolute",top:16,left:16,right:16,display:"flex",justifyContent:"space-between",gap:12,alignItems:"start",pointerEvents:"none"}}>
       <div style={{background:"rgba(247,248,239,.94)",borderRadius:15,padding:"13px 18px",boxShadow:"0 5px 24px #16322530",pointerEvents:"auto"}}>
         <div style={{fontSize:11,letterSpacing:1.1,color:"#668075"}}>마음정원 · 새로운 3D 공간</div>
-        <h1 style={{fontSize:21,margin:"4px 0"}}>마음정원</h1>
+        <h1 style={{fontSize:21,margin:"4px 0"}}>마음정원 · V3 NPC 복원판</h1>
         <p style={{fontSize:12,margin:0,color:"#547163"}}>각 공간을 천천히 둘러보고 마음을 쉬어가세요.</p>
       </div>
       <button type="button" onClick={()=>{setSpace(null);setBowing(false)}} style={{pointerEvents:"auto",background:"rgba(247,248,239,.94)",border:"1px solid #c4d1c2",padding:"10px 13px",borderRadius:12,color:"#2e4b3c",fontSize:13,cursor:"pointer"}}>← 정원으로 돌아가기</button>
