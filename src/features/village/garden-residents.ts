@@ -31,7 +31,7 @@ const routes: readonly (readonly string[])[] = [
 ];
 const people: AvatarId[] = ["haneul", "bada", "saebyeok", "sol", "noeul", "baram", "sol", "bada"];
 
-export function createGardenResidents(scene: THREE.Scene) {
+export function createGardenResidents(scene: THREE.Scene, villageScale = 1) {
   const residents: Resident[] = [];
   const shared = new THREE.Group();
   scene.add(shared);
@@ -66,7 +66,7 @@ export function createGardenResidents(scene: THREE.Scene) {
     const model = new Chibi(def.id, def);
     const root = new THREE.Group();
     root.scale.setScalar(.75);
-    root.position.set(spot.x, floorHeight(spot) + .1, spot.z);
+    root.position.set(spot.x * villageScale, floorHeight(spot) * villageScale + .1, spot.z * villageScale);
     root.rotation.y = spot.yaw;
     root.add(model.root);
     shared.add(root);
@@ -106,7 +106,7 @@ export function createGardenResidents(scene: THREE.Scene) {
       const separation = Math.hypot(px - player.x, pz - player.z);
       const push = separation < 0.85 && separation > 0.01 ? (0.85 - separation) / separation : 0;
       const posX = px + (px - player.x) * push, posZ = pz + (pz - player.z) * push;
-      resident.root.position.set(posX, floorHeight({ x: posX, z: posZ }) + 0.02, posZ);
+      resident.root.position.set(posX * villageScale, floorHeight({ x: posX, z: posZ }) * villageScale + 0.02, posZ * villageScale);
       resident.root.rotation.y = Math.atan2(dx, dz);
       resident.model.pose.seated = false;
       resident.model.pose.floor = false;
