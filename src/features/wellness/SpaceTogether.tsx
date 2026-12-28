@@ -6,7 +6,8 @@
  */
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { sx } from "./sx";
-import { AVATARS, avatarOf, avatarSrc, avatarSvgSrc, figureSrc, FIGURE_VIEW, type AvatarId, type FigurePose } from "./space-avatars";
+import { AVATARS, avatarOf, avatarSvgSrc, figureSrc, FIGURE_VIEW, type AvatarId, type FigurePose } from "./space-avatars";
+import { renderWalkPortraits } from "./walk/walk-portraits";
 import { bubbleBox, bubbleMs, bubbleShift, bubbleText, doorPoint, stackBubbles, figureHeight, resolveSeats, ROOM_LAYOUT, routeIn, routeMove, routeOut, seatHeading, sitPoint, toScreen, walkHeading, walkMs, type BubbleSpot, type Heading, type Rect, type RoomLayout, type ScenePt, type Way } from "./space-seats";
 import { CHAT_NOTICE, checkNickname, checkOutgoing, createRateLimiter, displayName, MAX_MESSAGE, NICK_MAX, NICK_MIN, NICK_PROBLEM_TEXT, REPORT_REASONS, type ChatMessage, type Presence, type ReportReason } from "./space-together";
 import { fetchProfiles, joinRoom, saveMyProfile, type RoomSession, type RoomStatus, type SpaceProfile, type SpaceWho } from "./space-realtime";
@@ -35,9 +36,16 @@ export function saveProfileLocal(who: SpaceWho, p: SpaceProfile | null) {
 }
 
 export function AvatarImg({ id, size, ring }: { id: AvatarId; size: number; ring?: string }) {
+  const [portrait, setPortrait] = useState<string | null>(null);
+  useEffect(() => {
+    // 마음정원에서 선택하는 Chibi의 실제 머리 모델과 같은 얼굴을 사용한다.
+    const faces = renderWalkPortraits();
+    setPortrait(faces[id] ?? null);
+  }, [id]);
+  // WebGL 제한 환경에서는 저장된 캐릭터의 기본 얼굴 그림을 표시한다.
   // eslint-disable-next-line @next/next/no-img-element
-  // 마음의 대화 캐릭터 그림 — 못 읽으면 그린 얼굴로
-  return <img src={avatarSrc(id)} alt="" width={size} height={size} onError={(e) => { const el = e.currentTarget; if (!el.src.startsWith("data:")) el.src = avatarSvgSrc(id); }}
+  return <img src={portrait ?? avatarSvgSrc(id)} alt="" width={size} height={size}
+    onError={(e) => { const el = e.currentTarget; el.onerror = null; el.src = avatarSvgSrc(id); }}
     style={{ ...sx("flex:none; display:block; border-radius:50%; object-fit:cover"), width: size, height: size, boxShadow: ring ? `0 0 0 2px ${ring}` : undefined }} />;
 }
 
