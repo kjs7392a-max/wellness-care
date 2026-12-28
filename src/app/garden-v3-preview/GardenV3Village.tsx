@@ -253,7 +253,7 @@ function prepareVillage(canvas:HTMLCanvasElement,enter:(id:GardenRoom)=>void,onR
 }
 
 type GardenApi=ReturnType<typeof prepareVillage>;
-export default function GardenV3Village({onEnter}:{onEnter:(id:GardenRoom)=>void}){
+export default function GardenV3Village({onEnter,onClose}:{onEnter:(id:GardenRoom)=>void;onClose?:()=>void}){
  const canvas=useRef<HTMLCanvasElement>(null);
  const api=useRef<GardenApi|null>(null);
  const [ready,setReady]=useState(false);
@@ -280,7 +280,9 @@ export default function GardenV3Village({onEnter}:{onEnter:(id:GardenRoom)=>void
        <h1 style={{fontSize:22,color:"#294936",margin:"4px 0 0"}}>마음정원</h1>
        <div style={{fontSize:12,color:"#52705a",marginTop:5}}>{going?"선택한 공간까지 걸어가고 있어요.":"입구에서 NPC 캐릭터 14명을 가까이 볼 수 있습니다."}</div>
      </div>
-     <a href="/garden-v2-preview" style={{background:"rgba(252,249,237,.93)",padding:"10px 12px",borderRadius:11,textDecoration:"none",color:"#355641",fontSize:12,pointerEvents:"auto"}}>이전 V2 보기</a>
+     {onClose
+       ? <button type="button" onClick={onClose} style={{background:"rgba(252,249,237,.93)",padding:"10px 12px",border:"1px solid #c4d1c2",borderRadius:11,color:"#355641",fontSize:12,pointerEvents:"auto",cursor:"pointer"}}>← 앱으로 돌아가기</button>
+       : <a href="/garden-v2-preview" style={{background:"rgba(252,249,237,.93)",padding:"10px 12px",borderRadius:11,textDecoration:"none",color:"#355641",fontSize:12,pointerEvents:"auto"}}>이전 V2 보기</a>}
    </header>
    <div style={{position:"absolute",bottom:14,left:12,right:12,display:"flex",flexDirection:"column",alignItems:"center",gap:8,pointerEvents:"none"}}>
      <div aria-live="polite" style={{padding:"8px 14px",borderRadius:99,background:"rgba(248,246,235,.90)",fontSize:12,color:error?"#a13f36":"#355640",boxShadow:"0 3px 20px #15382620"}}>
