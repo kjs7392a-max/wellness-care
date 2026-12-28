@@ -52,7 +52,7 @@ import { canGoNext, canGoPrev, mockRecordsUntil, monthRange, monthSummary, weekC
 const IMG = "/wellness/images";
 
 // 마음 산책을 기존 AI 채팅 입구에 연결한다. 3D 코드는 사용자가 열 때만 다운로드.
-const MindWalk = dynamic(() => import("./walk/WalkProto"), { ssr: false, loading: () => <div style={sx("position:absolute; inset:0; z-index:30; display:flex; align-items:center; justify-content:center; background:#e4ece6; color:#5f7f6e")}>마음 산책을 준비하고 있어요…</div> });
+const MindWalk = dynamic(() => import("./walk/WalkProto"), { ssr: false, loading: () => <div style={sx("position:absolute; inset:0; z-index:30; display:flex; align-items:center; justify-content:center; background:#e4ece6; color:#5f7f6e")}>마음정원을 준비하고 있어요…</div> });
 
 // 온보딩 마지막 장의 번호(= 여기서 「시작하기」를 누르면 앱으로 들어간다).
 // 2026-09-13: 장 번호를 손으로 적지 말 것 — 순서가 바뀌면 조용히 엉뚱한 장을 가리킨다.
@@ -1003,7 +1003,7 @@ export default function WellnessApp() {
               🚫 다시 가로 두 칸으로 되돌리지 말 것(가드). */}
           <div style={sx("display:flex; flex-direction:column; gap:10px")}>
             {[
-              { id: "talk", emoji: "🌿", label: "마음 산책", hint: "AI 상담사와 함께 걸으며 마음을 나눠요", go: () => patch({ sheet: "walk" }) },
+              { id: "talk", emoji: "🌿", label: "마음정원", hint: "원하는 공간에서 AI 상담사와 편하게 이야기해요", go: () => patch({ sheet: "walk" }) },
               { id: "card", emoji: "🎨", label: "오늘의 마음카드", hint: "그림 속 장면으로 마음을 돌아보고 나에게 맞는 쉼 찾기", go: () => patch({ sheet: "picture" }) },
               // 2026-11-08 사용자 지시: 불당·교회·성당·명상룸 영상 공간 — 「마음 쉼터」(SpaceSheet.tsx · 규칙 space.ts).
               { id: "space", emoji: "🕯️", label: "마음 쉼터", hint: "불당 · 교회 · 성당 · 명상룸에서 잠시 머물기", go: () => patch({ sheet: "space" }) },
@@ -1780,7 +1780,7 @@ export default function WellnessApp() {
       { label: "오늘 " + v.itemTitle + " 해보기", go: () => patch({ sheet: "content" }) },
     ];
     const mindActions = [
-      { label: "「마음 산책」에서 AI 상담사와 함께 이야기하기", go: () => patch({ sheet: "walk" }) },
+      { label: "「마음정원」에서 AI 상담사와 함께 이야기하기", go: () => patch({ sheet: "walk" }) },
       { label: "오늘의 마음카드로 지금 마음 확인하기", go: () => patch({ sheet: "picture" }) },
     ];
     const heavyRatio = M.pictureDays ? M.heavyDays / M.pictureDays : 0;
