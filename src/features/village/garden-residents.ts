@@ -7,6 +7,8 @@ import * as THREE from "three";
 import { Chibi } from "../wellness/walk/walk-chibi";
 import { avatarOf, type AvatarId } from "../wellness/space-avatars";
 import { NODES, floorHeight, type Point } from "./navigation";
+import { koreanSeason } from "./garden-seasons";
+import { wearGardenWinterClothes } from "./garden-winter-clothes";
 
 type Resident = {
   model: Chibi;
@@ -35,11 +37,14 @@ export function createGardenResidents(scene: THREE.Scene, villageScale = 1, vill
   const residents: Resident[] = [];
   const shared = new THREE.Group();
   scene.add(shared);
+  const winter = koreanSeason() === "winter";
+  const outerwearDisposers: (()=>void)[] = [];
 
   for (let index = 0; index < routes.length; index++) {
     const def = avatarOf(people[index]);
     if (!def) continue;
     const model = new Chibi(def.id, def);
+    if(winter)outerwearDisposers.push(wearGardenWinterClothes(model,index));
     const root = new THREE.Group();
     root.scale.setScalar((0.72 + (index % 3) * 0.045) * 1.3 * 1.3);
     root.add(model.root);
@@ -64,6 +69,7 @@ export function createGardenResidents(scene: THREE.Scene, villageScale = 1, vill
   const restingPeople = restingSpots.map((spot) => {
     const def = avatarOf(spot.person)!;
     const model = new Chibi(def.id, def);
+    if(winter)outerwearDisposers.push(wearGardenWinterClothes(model,restingSpots.indexOf(spot)+8));
     const root = new THREE.Group();
     root.scale.setScalar(.75 * 1.3 * 1.3);
     root.position.set(spot.x * villageScale, floorHeight(spot) * villageHeightScale + .1, spot.z * villageScale);
@@ -118,6 +124,7 @@ export function createGardenResidents(scene: THREE.Scene, villageScale = 1, vill
     update,
     dispose() {
       shared.removeFromParent();
+      for(const disposeOutfit of outerwearDisposers)disposeOutfit();
       for (const resident of residents) resident.model.dispose();
       for (const resting of restingPeople) resting.dispose();
     },
