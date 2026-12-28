@@ -546,7 +546,7 @@ export default function WalkProto({ onExit, embedded = false, initialMe, pilot2D
               );
             })}
           </div>
-          <button type="button" disabled={!bg} onClick={walkOn} style={{ ...btn(true), opacity: bg ? 1 : 0.45 }}>이 길로 걷기</button>
+          <button type="button" disabled={!bg} onClick={walkOn} style={{ ...btn(true), opacity: bg ? 1 : 0.45 }}>{fastConsult ? "이동하기" : "이 길로 걷기"}</button>
         </div>
       )}
 
