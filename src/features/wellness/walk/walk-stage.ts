@@ -11,7 +11,8 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { avatarOf, type AvatarId } from "../space-avatars";
-import { Chibi, toon, toonGradient } from "./walk-chibi";
+import { toon, toonGradient } from "./walk-chibi";
+import { Walk2DCharacter } from "./walk-2d-character";
 import { FOREST_PATH, NEAR_DIST, SIDE_OFFSET, WALK_SPEED, distToPolyline, lookKey, treeSpots, type BackgroundId, type LookColors } from "./walk-flow";
 
 export interface ScreenPt { x: number; y: number }
@@ -613,7 +614,7 @@ export function createWalkStage(canvas: HTMLCanvasElement, onFrame: (h: WalkHead
   // ---- 사람(귀여운 캐릭터) ----
   class Person {
     holder = new THREE.Group();
-    chibi: Chibi;
+    chibi: Walk2DCharacter;
     key: string;
     yaw = 0; wantYaw = 0;
     move: { to: THREE.Vector3; done: () => void } | null = null;
@@ -623,7 +624,7 @@ export function createWalkStage(canvas: HTMLCanvasElement, onFrame: (h: WalkHead
     shown = true;
     constructor(public avatar: AvatarId, colors?: LookColors) {
       this.key = lookKey(avatar, colors);
-      this.chibi = new Chibi(avatar, avatarOf(avatar)!, { hair: colors?.hair, top: colors?.top, age: colors?.age, style: colors?.style });
+      this.chibi = new Walk2DCharacter(avatar, avatarOf(avatar)!, { hair: colors?.hair ?? null, top: colors?.top ?? null, age: colors?.age, style: colors?.style });
       this.chibi.speed = WALK_SPEED;
       this.holder.add(this.chibi.root); scene.add(this.holder);
     }
