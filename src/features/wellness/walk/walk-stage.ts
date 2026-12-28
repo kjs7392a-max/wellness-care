@@ -109,7 +109,7 @@ interface World {
   update(dt: number, t: number): void;
 }
 
-export function createWalkStage(canvas: HTMLCanvasElement, onFrame: (h: WalkHeads) => void, opts: { timeScale?: number; illustrated?: boolean } = {}): WalkStage {
+export function createWalkStage(canvas: HTMLCanvasElement, onFrame: (h: WalkHeads) => void, opts: { timeScale?: number; illustrated?: boolean; characterScale?: number } = {}): WalkStage {
   const timeScale = Math.min(8, Math.max(0.25, opts.timeScale ?? 1)); // 시험용 ?speed= (기본 1)
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(1.75, window.devicePixelRatio || 1));
@@ -627,6 +627,7 @@ export function createWalkStage(canvas: HTMLCanvasElement, onFrame: (h: WalkHead
       this.chibi = opts.illustrated ? new Walk2DCharacter(avatar)
         : new Chibi(avatar, avatarOf(avatar)!, { hair: colors?.hair, top: colors?.top, age: colors?.age, style: colors?.style });
       this.chibi.speed = WALK_SPEED;
+      this.chibi.root.scale.setScalar(Math.max(0.5, Math.min(1.2, opts.characterScale ?? 1)));
       this.holder.add(this.chibi.root); scene.add(this.holder);
       // 2.5D 시험판은 DOM 이미지가 동일한 위치에 표시된다. 3D 텍스처 렌더에 의존하지 않는다.
       if (opts.illustrated) this.chibi.root.visible = false;
