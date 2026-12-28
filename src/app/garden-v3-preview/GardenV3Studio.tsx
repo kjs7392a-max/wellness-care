@@ -245,7 +245,7 @@ export default function GardenV3Studio(){
         <button onClick={()=>{const next=!showRoof;setShowRoof(next);stage.current?.exterior(next)}} style={{border:"1px solid #bdc7b9",background:"white",borderRadius:10,padding:10,cursor:"pointer",color:"#294532"}}>{showRoof?"실내 보기":"건물 외관 보기"}</button>
         <button onClick={()=>stage.current?.reset()} style={{border:"1px solid #bdc7b9",background:"white",borderRadius:10,padding:10,cursor:"pointer",color:"#294532"}}>카메라 초기화</button>
       </div>
-      {space==="temple"&&<button disabled={loading||bowing||!!error} onClick={bow} style={{width:"100%",marginTop:10,padding:"13px 12px",border:0,background:"#496d53",borderRadius:11,color:"white",fontWeight:700,fontSize:14,cursor:loading||bowing?"default":"pointer",opacity:loading||bowing?.7:1}}>{bowing?"절하는 중…":"🙏 절하기"}</button>}
+      {space==="temple"&&<button disabled={loading||bowing||!!error} onClick={bow} style={{width:"100%",marginTop:10,padding:"13px 12px",border:0,background:"#496d53",borderRadius:11,color:"white",fontWeight:700,fontSize:14,cursor:loading||bowing?"default":"pointer",opacity:(loading||bowing)?0.7:1}}>{bowing?"절하는 중…":"🙏 절하기"}</button>}
       {space==="meditation"&&<div style={{fontSize:12,marginTop:10,color:"#537264"}}>명상 공간 3D 모델을 360도 둘러볼 수 있습니다.</div>}
       <p aria-live="polite" style={{fontSize:11,lineHeight:1.7,color:error?"#a83731":"#60796b",marginBottom:0}}>
         {error??(loading?"3D 모델을 불러오는 중…":lastAction||"모델 로딩 완료 · 마우스로 자유롭게 둘러보세요.")}
