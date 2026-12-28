@@ -234,7 +234,7 @@ function createScene(
   };
 }
 
-export default function GardenV3Studio(){
+export default function GardenV3Studio({onClose}:{onClose?:()=>void}={}){
   const canvas=useRef<HTMLCanvasElement>(null);
   const stage=useRef<SceneApi|null>(null);
   // Outdoors is the entry point. Every visit begins in the common garden.
@@ -269,7 +269,7 @@ export default function GardenV3Studio(){
     if(accepted)setBowing(true);
     setLastAction(accepted?"절하고 있습니다.":"캐릭터를 불러오지 못했습니다.");
   },[]);
-  if(!space)return <GardenV3Village onEnter={enterSpace}/>;
+  if(!space)return <GardenV3Village onEnter={enterSpace} onClose={onClose}/>;
   return <main style={{position:"fixed",inset:0,overflow:"hidden",background:"#d8e6dd",color:"#203b32",fontFamily:"Pretendard,system-ui,sans-serif"}}>
     <canvas ref={canvas} style={{width:"100%",height:"100%",display:"block",touchAction:"none",cursor:"grab"}} aria-label="Blender 3D 모델링 마음정원 V3. 드래그로 360도 회전하고 마우스 휠로 확대 축소합니다."/>
     <header style={{position:"absolute",top:16,left:16,right:16,display:"flex",justifyContent:"space-between",gap:12,alignItems:"start",pointerEvents:"none"}}>
