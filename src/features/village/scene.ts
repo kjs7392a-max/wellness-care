@@ -282,7 +282,27 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
     const nearStone=distance(position,{x:5.7,z:6.2})<7.3;
     landmark=nearPond?'pond':nearStone?'wish-stone':null;
   }else if(opts.pilotVillage&&roomAt(position)){landmark=null}
-  didMove=distance(before,position)>.0001;const groundY=floorHeight(position)*villageHeightScale;const seatLift=chosenSeat&&opts.pilotVillage?(chosenSeat.floor?.10:.18):0;person.position.set(position.x*villageScale,groundY+.02+seatLift,position.z*villageScale);if(didMove)person.rotation.y=Math.atan2(position.x-before.x,position.z-before.z);
+  // Use one animation clock for the body pose, placement and camera.
+  // Previously only the tiny body joints moved while the camera stayed distant.
+  let activeBow:ReturnType<typeof fullProstrationAt>|undefined;
+  if(opts.pilotVillage&&roomAt(position)==='temple'&&posture==='seated'&&templeActivity==='bowing'){
+    templeActivityTime+=dt;
+    activeBow=fullProstrationAt(templeActivityTime);
+    if(activeBow.done){templeActivity=null;templeActivityTime=0;activeBow=undefined;report()}
+  }
+  didMove=distance(before,position)>.0001;
+  const groundY=floorHeight(position)*villageHeightScale;
+  const seatLift=chosenSeat&&opts.pilotVillage?(chosenSeat.floor?.10:.18):0;
+  if(didMove)person.rotation.y=Math.atan2(position.x-before.x,position.z-before.z);
+  // The ritual is performed on the mat in front of the altar:
+  // rise fully before kneeling, then lower the whole body toward floor level.
+  const bowLift=activeBow?(.28*activeBow.standing-.20*activeBow.kneeling-.06*activeBow.prostrate):0;
+  const bowForward=activeBow?.prostrate ? .22*activeBow.prostrate : 0;
+  person.position.set(
+    position.x*villageScale+Math.sin(person.rotation.y)*bowForward,
+    groundY+.02+seatLift+bowLift,
+    position.z*villageScale+Math.cos(person.rotation.y)*bowForward
+  );
   if(turning&&targetSeat&&posture==='standing'){
    const delta=T.MathUtils.euclideanModulo(targetSeat.yaw-person.rotation.y+Math.PI,Math.PI*2)-Math.PI;person.rotation.y+=delta*Math.min(1,dt*7);
    if(Math.abs(delta)<.035){person.rotation.y=targetSeat.yaw;chosenSeat=targetSeat;targetSeat=null;turning=false;posture=(!opts.pilotVillage&&ritualFor(roomAt(position)))?'praying':'sitting';postureTime=0;play(posture==='praying'?idleAction:chosenSeat.floor?seatedAction:sitAction,posture==='praying'?.25:chosenSeat.floor?1.6:.25);report()}
@@ -293,17 +313,9 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   if(ripple.visible){const progress=rippleAge/1.35;ripple.scale.setScalar(.5+progress*3);rippleMat.opacity=(1-progress)*.68}
   residents?.update(dt,position);
   if(gardenCharacter){
-    let fullBow:ReturnType<typeof fullProstrationAt>|undefined;
-    if(opts.pilotVillage&&roomAt(position)==='temple'&&posture==='seated'&&templeActivity==='bowing'){
-      templeActivityTime+=dt;
-      fullBow=fullProstrationAt(templeActivityTime);
-      if(fullBow.done){
-        templeActivity=null;templeActivityTime=0;fullBow=undefined;report();
-      }
-    }
-    gardenCharacter.pose.fullProstration=fullBow;
+    gardenCharacter.pose.fullProstration=activeBow;
     gardenCharacter.pose.walking=didMove&&posture==='standing';
-    gardenCharacter.pose.seated=posture!=='standing'&&posture!=='rising'&&!(fullBow&&fullBow.standing>.12);
+    gardenCharacter.pose.seated=posture!=='standing'&&posture!=='rising'&&!(activeBow&&activeBow.standing>.12);
     gardenCharacter.pose.floor=!!chosenSeat?.floor;
     gardenCharacter.pose.talking=false;
     gardenCharacter.update(dt);
@@ -346,13 +358,27 @@ export function createVillage(canvas:HTMLCanvasElement,events:VillageEvents,avat
   if(opts.pilotVillage&&inside&&chosenSeat){
     const building=placeOf(inside);
     const c=Math.cos(building.yaw),sin=Math.sin(building.yaw);
-    // A deliberate wide 3/4 interior shot rather than a face-sized closeup.
-    // Keep the camera within the newly expanded floor plan.
-    // Frame the entire seated figure plus the surrounding chair at a comfortable distance.
-    // Do not center the camera on the face or allow nearby furniture to dominate the view.
-    const offsetX=3.7,offsetZ=6.2;
-    desired.set(position.x*villageScale+offsetX*c+offsetZ*sin,groundY+3.15,position.z*villageScale-offsetX*sin+offsetZ*c);
-    look.set(position.x*villageScale,groundY+(chosenSeat.floor?.48:.66),position.z*villageScale);
+    if(inside==='temple'&&activeBow){
+      // '산사' 스타일 절 동작 감상용 3/4 측면 샷.
+      // 전신/무릎/양손이 확실히 보이도록 인물 앞쪽에서 촬영한다.
+      // Character faces local -Z (seat yaw = building yaw + PI).
+      const offsetX=1.95,offsetZ=-3.10;
+      desired.set(person.position.x+offsetX*c+offsetZ*sin,groundY+2.10,
+        person.position.z-offsetX*sin+offsetZ*c);
+      look.set(person.position.x,groundY+.65,person.position.z);
+    }else{
+      const offsetX=3.7,offsetZ=6.2;
+      desired.set(position.x*villageScale+offsetX*c+offsetZ*sin,groundY+3.15,
+        position.z*villageScale-offsetX*sin+offsetZ*c);
+      look.set(position.x*villageScale,groundY+(chosenSeat.floor?.48:.66),
+        position.z*villageScale);
+    }
+  }
+  // Change FOV together with the ritual camera; restore the normal view afterwards.
+  if(opts.pilotVillage){
+    const targetFov=activeBow?35:54;
+    const nextFov=T.MathUtils.lerp(camera.fov,targetFov,Math.min(1,dt*6));
+    if(Math.abs(nextFov-camera.fov)>.015){camera.fov=nextFov;camera.updateProjectionMatrix()}
   }
   // Stop the camera before walls/roof instead of switching to another room scene.
   const eye=new T.Vector3(position.x*villageScale,groundY+(r?2.25:1.8),position.z*villageScale),direction=desired.clone().sub(eye),length=direction.length();raycaster.set(eye,direction.normalize());raycaster.far=length;const obstruction=opts.pilotVillage&&inside&&chosenSeat?undefined:raycaster.intersectObjects(buildingRoots,true).find(h=>h.distance>.12);if(obstruction)desired.copy(eye).addScaledVector(direction,Math.max(.25,obstruction.distance-.2));raycaster.far=Infinity;

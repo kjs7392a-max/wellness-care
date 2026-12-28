@@ -218,7 +218,7 @@ export class Chibi {
       const h = mesh(handGeo, skin, true); h.position.y = -0.21; arm.add(h);
       // 펼친 손바닥 윗면: 평상시에는 숨기고 오체투지에서만 보여준다.
       const palm = mesh(g(new THREE.SphereGeometry(1, 12, 8)), skin);
-      palm.scale.set(.066,.012,.058);
+      palm.scale.set(.083,.015,.079);
       palm.position.set(0,-.22,.052);
       palm.visible = false;
       arm.add(palm);
@@ -376,8 +376,8 @@ export class Chibi {
       this.hipR.rotation.x = -1.05 * kneel;
       this.kneeL.rotation.x = 1.55 * kneel;
       this.kneeR.rotation.x = 1.55 * kneel;
-      this.armL.rotation.x = -.84 * prayer - 1.50 * lean;
-      this.armR.rotation.x = -.84 * prayer - 1.50 * lean;
+      this.armL.rotation.x = -.84 * prayer - 1.50 * lean + .36 * bow.palmsUp;
+      this.armR.rotation.x = -.84 * prayer - 1.50 * lean + .36 * bow.palmsUp;
       this.armL.rotation.z = -.70 * prayer - .12 * lean;
       this.armR.rotation.z = .70 * prayer + .12 * lean;
       this.head.rotation.x -= .18 * lean;
@@ -394,7 +394,7 @@ export class Chibi {
         // 손바닥 표면의 법선이 하늘(+Y)을 향하도록 월드 회전을 상쇄.
         arm.updateWorldMatrix(true,false);
         palm.quaternion.copy(arm.getWorldQuaternion(new THREE.Quaternion()).invert());
-        palm.scale.set(.066,Math.max(.006,.012*up),.058);
+        palm.scale.set(.083,Math.max(.009,.018*up),.079);
       }
     }
     // 눈 깜빡임
