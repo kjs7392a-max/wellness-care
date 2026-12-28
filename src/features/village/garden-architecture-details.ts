@@ -6,6 +6,7 @@
  */
 import * as T from "three";
 import type { RoomId } from "./navigation";
+import { createGardenBuddha } from "./garden-buddha";
 
 export function addFourSpaceDetails(id: RoomId, root: T.Group, roof: T.Group, front: T.Group, floor: number, width: number, depth: number, height: number) {
   const meshes: T.Mesh[] = [];
@@ -157,26 +158,10 @@ export function addFourSpaceDetails(id: RoomId, root: T.Group, roof: T.Group, fr
         b(.7,.13,.65,ochre,x,floor+4.52,z);
       }
     }
-    // Altar sculpture uses recognizable head, torso, folded legs and lotus ring.
+    // Clear Shakyamuni silhouette with face, robe, lotus seat, palms and aureole.
     const altarZ=-depth/2+1.55;
-    c(1.55,1.68,.25,bronze,0,floor+.54,altarZ,16);
-    c(1.22,1.42,.29,gold,0,floor+.83,altarZ,16);
-    const petals=12;
-    for(let i=0;i<petals;i++){
-      const a=i*2*Math.PI/petals;
-      const petal=ball(.25,ochre,Math.cos(a)*1.16,floor+1.03,altarZ+Math.sin(a)*1.16);
-      petal.scale.set(1,.48,.67);
-    }
-    const torso=ball(.67,gold,0,floor+1.73,altarZ);
-    torso.scale.set(1.15,1,.76);
-    ball(.43,gold,0,floor+2.39,altarZ);
-    const lotusLegs=ball(.83,gold,0,floor+1.35,altarZ+.15);
-    lotusLegs.scale.set(1.5,.35,.76);
-    for(const side of [-1,1]){
-      const arm=ball(.22,gold,side*.48,floor+1.67,altarZ+.28);
-      arm.scale.set(.72,1.6,.6);
-      flame(side*2.3,floor+1.0,altarZ+.3);
-    }
+    createGardenBuddha(root,floor,altarZ);
+    for(const side of [-1,1])flame(side*2.3,floor+1.0,altarZ+.3);
     // Hanging lanterns and prayer banners - keep center aisle clear.
     for(const x of [-4.3,4.3])for(const z of [-3,0,3]){
       c(.025,.025,.42,dark,x,floor+height-.72,z);
