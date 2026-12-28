@@ -148,7 +148,7 @@ function savePref(p: SoundPref) {
 
 const GUEST: SpaceWho = { guest: true, loginId: "" };
 /** 마음 산책(2026-12-12 사용자 "마음쉼터에 만들어서 넣어") — 3D 장면은 들어갈 때만 불러온다(three.js 무게) · 앱 화면 틀 안에서 열고 문 앞에서 나가면 쉼터로 */
-const WalkView = dynamic(() => import("./walk/WalkProto"), { ssr: false, loading: () => <div style={sx("position:fixed; inset:0; z-index:1500; display:flex; align-items:center; justify-content:center; background:#e4ece6; color:#5f7f6e; font-size:13px")}>마음 산책을 준비하고 있어요…</div> });
+const WalkView = dynamic(() => import("./walk/WalkProto"), { ssr: false, loading: () => <div style={sx("position:fixed; inset:0; z-index:1500; display:flex; align-items:center; justify-content:center; background:#e4ece6; color:#5f7f6e; font-size:13px")}>마음정원을 준비하고 있어요…</div> });
 
 export function SpaceSheet({ onClose, who = GUEST, mapFirst = true }: { onClose: () => void; who?: SpaceWho; mapFirst?: boolean }) {
   const [roomId, setRoomId] = useState<SpaceId | null>(null);
@@ -203,8 +203,8 @@ export function SpaceSheet({ onClose, who = GUEST, mapFirst = true }: { onClose:
         <div onClick={onClose} style={sx("cursor:pointer; flex:none; display:flex; align-items:center; justify-content:center; width:40px; height:40px; margin:-8px 0 -8px -12px; font-size:34px; line-height:1; font-weight:800; -webkit-text-stroke:1.2px #4f4390; color:#4f4390")}>‹</div>
         {mapFirst && listMode && <button type="button" onClick={() => setListMode(false)} style={sx("border:0; border-radius:20px; padding:8px 12px; background:#e2e8d8; color:#49624b; font-size:11px; cursor:pointer")}>마을 지도</button>}
         <div style={sx("flex:1; min-width:0; display:flex; flex-direction:column; gap:2px")}>
-          <div style={sx("font-size:15px; font-weight:700; color:#2d5c6e")}>🕯️ 마음 쉼터</div>
-          <div style={sx("font-size:11px; color:#8ba8b3")}>불당 · 교회 · 성당 · 명상룸{walkOpen ? " · 마음 산책" : ""}</div>
+          <div style={sx("font-size:15px; font-weight:700; color:#2d5c6e")}>🌿 마음정원</div>
+          <div style={sx("font-size:11px; color:#8ba8b3")}>불당 · 교회 · 성당 · 명상룸{walkOpen ? " · 마음정원" : ""}</div>
         </div>
       </div>
       <div style={sx("flex:1; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:14px; padding:20px 20px 28px")}>
@@ -236,8 +236,8 @@ export function SpaceSheet({ onClose, who = GUEST, mapFirst = true }: { onClose:
             <img src="/wellness/images/walk-poster.jpg" alt="" style={sx("display:block; width:100%; aspect-ratio:16/10; object-fit:cover; background:#cfe3d4")} />
             <span style={sx("position:absolute; top:10px; left:10px; padding:3px 9px; border-radius:999px; background:rgba(255,255,255,0.92); color:#4d7a5e; font-size:11px; font-weight:800")}>시험판</span>
             <div style={sx("display:flex; flex-direction:column; gap:2px; padding:10px 12px 12px")}>
-              <div style={sx("font-size:15px; font-weight:800; letter-spacing:-0.01em; color:#3f6e52")}>🌿 마음 산책</div>
-              <div style={sx("font-size:12px; font-weight:500; line-height:1.45; color:#6b8c7a")}>AI 상담사와 숲길·바닷가·꽃밭·모닥불 곁을 걸으며 이야기해요.</div>
+              <div style={sx("font-size:15px; font-weight:800; letter-spacing:-0.01em; color:#3f6e52")}>🌿 마음정원</div>
+              <div style={sx("font-size:12px; font-weight:500; line-height:1.45; color:#6b8c7a")}>AI 상담사와 원하는 공간에서 편하게 이야기해요.</div>
             </div>
           </div>
         )}
