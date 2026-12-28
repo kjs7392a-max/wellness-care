@@ -8,5 +8,5 @@ const WalkProto = dynamic(() => import("@/features/wellness/walk/WalkProto"), {
 });
 
 export default function Walk2DPilotEntry() {
-  return <WalkProto initialMe="sol" characterScale={0.7} />;
+  return <WalkProto initialMe="sol" characterScale={0.7} fastConsult />;
 }
