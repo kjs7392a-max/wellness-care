@@ -55,7 +55,28 @@ export function createGardenResidents(scene: THREE.Scene) {
     });
   }
 
+  // 마을이 텅 빈 것처럼 보이지 않도록 몇몇 주민은 벤치 주변에 머문다.
+  const restingSpots: {x:number;z:number;yaw:number;person:AvatarId}[] = [
+    { x:-5.9,z:7.0,yaw:0.5,person:"sol" },
+    { x:10.1,z:-5.0,yaw:-0.7,person:"baram" },
+    { x:-14.9,z:-8.0,yaw:0.3,person:"saebyeok" },
+  ];
+  const restingPeople = restingSpots.map((spot) => {
+    const def = avatarOf(spot.person)!;
+    const model = new Chibi(def.id, def);
+    const root = new THREE.Group();
+    root.scale.setScalar(.75);
+    root.position.set(spot.x, floorHeight(spot) + .1, spot.z);
+    root.rotation.y = spot.yaw;
+    root.add(model.root);
+    shared.add(root);
+    model.pose.seated = true;
+    model.pose.floor = false;
+    return model;
+  });
+
   function update(dt: number, player: Point) {
+    for (const resting of restingPeople) resting.update(dt);
     for (const resident of residents) {
       if (resident.waypoints.length < 2) continue;
       const { waypoints } = resident;
@@ -98,7 +119,8 @@ export function createGardenResidents(scene: THREE.Scene) {
     dispose() {
       shared.removeFromParent();
       for (const resident of residents) resident.model.dispose();
+      for (const resting of restingPeople) resting.dispose();
     },
-    count: residents.length,
+    count: residents.length + restingPeople.length,
   };
 }
